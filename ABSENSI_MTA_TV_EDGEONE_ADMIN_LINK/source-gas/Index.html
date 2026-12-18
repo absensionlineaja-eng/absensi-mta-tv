@@ -1,0 +1,5339 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+  <base target="_top">
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <title>Absensi Online</title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      width: 100%;
+      min-width: 100%;
+    }
+
+    body {
+      margin: 0;
+      width: 100%;
+      min-width: 100%;
+      font-family: Arial, sans-serif;
+      background: #eef4fb;
+      color: #102a56;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font-family: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+
+    /* =====================================================
+       LOGIN
+    ===================================================== */
+
+    #loginPage {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+
+      background:
+        radial-gradient(
+          circle at top right,
+          #dbeafe 0,
+          transparent 38%
+        ),
+        radial-gradient(
+          circle at bottom left,
+          #e0f2fe 0,
+          transparent 35%
+        ),
+        #eef4fb;
+    }
+
+    .login-box {
+      width: 100%;
+      max-width: 520px;
+
+      background: white;
+
+      border-radius: 28px;
+
+      padding: 40px 30px;
+
+      box-shadow:
+        0 18px 50px rgba(15, 23, 42, .12);
+    }
+
+    .login-logo {
+      width: 82px;
+      height: 82px;
+
+      margin: 0 auto 18px;
+
+      border-radius: 50%;
+
+      background: white;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      font-size: 43px;
+
+      box-shadow:
+        0 8px 20px rgba(15, 23, 42, .12);
+
+      overflow: hidden;
+    }
+
+    .login-logo img {
+      width: 100%;
+      height: 100%;
+
+      object-fit: contain;
+
+      display: block;
+    }
+
+    .login-title {
+      text-align: center;
+
+      margin: 0;
+
+      font-size: 36px;
+
+      font-weight: 800;
+
+      color: #12366e;
+    }
+
+    .login-subtitle {
+      text-align: center;
+
+      color: #64748b;
+
+      margin: 9px 0 30px;
+
+      font-size: 14px;
+
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+
+      margin-bottom: 8px;
+
+      font-size: 14px;
+
+      font-weight: bold;
+
+      color: #172554;
+    }
+
+    input,
+    select {
+      width: 100%;
+
+      min-height: 54px;
+
+      padding: 14px 16px;
+
+      margin-bottom: 17px;
+
+      border:
+        1px solid #d3dce8;
+
+      border-radius: 15px;
+
+      background: white;
+
+      color: #102a56;
+
+      font-size: 16px;
+
+      outline: none;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: #2563eb;
+
+      box-shadow:
+        0 0 0 4px rgba(37, 99, 235, .10);
+    }
+
+    .login-button {
+      width: 100%;
+
+      min-height: 56px;
+
+      border-radius: 16px;
+
+      background:
+        linear-gradient(
+          135deg,
+          #1769e0,
+          #287ff0
+        );
+
+      color: white;
+
+      font-size: 16px;
+
+      font-weight: bold;
+
+      box-shadow:
+        0 9px 20px rgba(37, 99, 235, .20);
+    }
+
+
+    /* =====================================================
+       MESSAGE
+    ===================================================== */
+
+    .message {
+      display: none;
+
+      margin-top: 14px;
+
+      padding: 13px 15px;
+
+      border-radius: 13px;
+
+      text-align: center;
+
+      font-size: 14px;
+
+      line-height: 1.5;
+    }
+
+    .message.success {
+      display: block;
+
+      background: #dcfce7;
+
+      color: #166534;
+    }
+
+    .message.error {
+      display: block;
+
+      background: #fee2e2;
+
+      color: #991b1b;
+    }
+
+    .message.info {
+      display: block;
+
+      background: #dbeafe;
+
+      color: #1e40af;
+    }
+
+
+    /* =====================================================
+       TOPBAR
+    ===================================================== */
+
+    .topbar {
+      position: sticky;
+
+      top: 0;
+
+      z-index: 50;
+
+      background:
+        linear-gradient(
+          135deg,
+          #1769e0,
+          #287ff0
+        );
+
+      color: white;
+
+      box-shadow:
+        0 5px 20px rgba(37, 99, 235, .20);
+    }
+
+    .topbar-inner {
+      width: 100%;
+
+      max-width: 1100px;
+
+      margin: auto;
+
+      min-height: 68px;
+
+      padding: 12px 20px;
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: space-between;
+
+      gap: 15px;
+    }
+
+    .topbar-brand {
+      display: flex;
+
+      align-items: center;
+
+      gap: 11px;
+    }
+
+    .topbar-icon {
+      width: 40px;
+      height: 40px;
+
+      border-radius: 12px;
+
+      background:
+        rgba(255,255,255,.18);
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      font-size: 21px;
+
+      overflow: hidden;
+    }
+
+    .topbar-icon img {
+      width: 40px;
+      height: 40px;
+
+      object-fit: cover;
+
+      border-radius: 8px;
+    }
+
+    .topbar-title {
+      font-size: 18px;
+
+      font-weight: bold;
+    }
+
+    .topbar-subtitle {
+      font-size: 11px;
+
+      opacity: .82;
+
+      margin-top: 2px;
+    }
+
+    .logout-button {
+      min-height: 42px;
+
+      padding: 9px 14px;
+
+      border-radius: 12px;
+
+      color: white;
+
+      background:
+        rgba(255,255,255,.15);
+
+      border:
+        1px solid rgba(255,255,255,.20);
+
+      font-size: 13px;
+
+      font-weight: bold;
+    }
+
+
+    /* =====================================================
+       CONTAINER
+    ===================================================== */
+
+    .container {
+      width: 100%;
+
+      max-width: 1100px;
+
+      margin: auto;
+
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+
+      border-radius: 22px;
+
+      padding: 22px;
+
+      margin-bottom: 18px;
+
+      box-shadow:
+        0 5px 18px rgba(15, 23, 42, .07);
+    }
+
+
+    /* =====================================================
+       PROFILE
+    ===================================================== */
+
+    .profile-card {
+      position: relative;
+
+      overflow: hidden;
+
+      padding: 0;
+    }
+
+    .profile-cover {
+      height: 95px;
+
+      background:
+        linear-gradient(
+          135deg,
+          #1769e0,
+          #3488f5
+        );
+    }
+
+    .profile-content {
+      padding: 0 24px 24px;
+
+      position: relative;
+    }
+
+    .profile-main {
+      display: flex;
+
+      align-items: flex-end;
+
+      gap: 20px;
+
+      margin-top: -48px;
+    }
+
+    .photo-wrapper {
+      position: relative;
+
+      flex-shrink: 0;
+    }
+
+    .profile-photo {
+      width: 112px;
+      height: 112px;
+
+      border-radius: 50%;
+
+      object-fit: cover;
+
+      background: #dbeafe;
+
+      border: 6px solid white;
+
+      box-shadow:
+        0 7px 18px rgba(15, 23, 42, .15);
+    }
+
+    .photo-placeholder {
+      width: 112px;
+      height: 112px;
+
+      border-radius: 50%;
+
+      border: 6px solid white;
+
+      background: #dbeafe;
+
+      box-shadow:
+        0 7px 18px rgba(15, 23, 42, .15);
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      font-size: 48px;
+    }
+
+    .photo-upload-button {
+      position: absolute;
+
+      right: 1px;
+
+      bottom: 4px;
+
+      width: 38px;
+      height: 38px;
+
+      border-radius: 50%;
+
+      background: #1769e0;
+
+      color: white;
+
+      border: 3px solid white;
+
+      font-size: 17px;
+
+      box-shadow:
+        0 4px 10px rgba(0,0,0,.18);
+    }
+
+    #employeePhotoInput {
+      display: none;
+    }
+
+    .profile-name-area {
+      padding-bottom: 8px;
+    }
+
+    .profile-name {
+      font-size: 27px;
+
+      font-weight: bold;
+
+      color: #12366e;
+
+      margin-bottom: 5px;
+    }
+
+    .profile-role {
+      color: #64748b;
+
+      font-size: 14px;
+    }
+
+    .identity-grid {
+      display: grid;
+
+      grid-template-columns:
+        repeat(3, 1fr);
+
+      gap: 12px;
+
+      margin-top: 22px;
+    }
+
+    .identity-item {
+      background: #f8fafc;
+
+      border:
+        1px solid #e5eaf0;
+
+      border-radius: 15px;
+
+      padding: 13px;
+    }
+
+    .identity-icon {
+      font-size: 19px;
+
+      margin-bottom: 6px;
+    }
+
+    .identity-label {
+      color: #64748b;
+
+      font-size: 11px;
+
+      margin-bottom: 3px;
+    }
+
+    .identity-value {
+      color: #172554;
+
+      font-weight: bold;
+
+      font-size: 14px;
+
+      word-break: break-word;
+    }
+
+    .photo-status {
+      text-align: center;
+
+      color: #64748b;
+
+      font-size: 12px;
+
+      margin-top: 8px;
+
+      min-height: 16px;
+    }
+
+
+    /* =====================================================
+       CLOCK
+    ===================================================== */
+
+    .clock-card {
+      color: white;
+
+      text-align: center;
+
+      padding: 27px 20px;
+
+      background:
+        linear-gradient(
+          135deg,
+          #1769e0,
+          #3488f5
+        );
+
+      box-shadow:
+        0 9px 25px rgba(37, 99, 235, .20);
+    }
+
+    .clock-date {
+      font-size: 15px;
+
+      font-weight: bold;
+
+      opacity: .92;
+
+      margin-bottom: 8px;
+    }
+
+    .clock {
+      font-size: 55px;
+
+      line-height: 1;
+
+      font-weight: bold;
+
+      letter-spacing: 2px;
+    }
+
+    .clock-label {
+      margin-top: 9px;
+
+      font-size: 11px;
+
+      opacity: .75;
+
+      letter-spacing: 1px;
+    }
+
+
+    /* =====================================================
+       SECTION
+    ===================================================== */
+
+    .section-header {
+      display: flex;
+
+      align-items: center;
+
+      gap: 10px;
+
+      margin-bottom: 18px;
+    }
+
+    .section-icon {
+      width: 38px;
+      height: 38px;
+
+      border-radius: 11px;
+
+      background: #eff6ff;
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      font-size: 19px;
+    }
+
+    .section-title {
+      margin: 0;
+
+      color: #12366e;
+
+      font-size: 19px;
+    }
+
+    .section-subtitle {
+      margin-top: 3px;
+
+      color: #94a3b8;
+
+      font-size: 11px;
+    }
+
+
+    /* =====================================================
+       SUMMARY
+    ===================================================== */
+
+    .summary-grid {
+      display: grid;
+
+      grid-template-columns:
+        repeat(6, 1fr);
+
+      gap: 12px;
+    }
+
+    .summary-box {
+      min-height: 128px;
+
+      border-radius: 17px;
+
+      padding: 15px 8px;
+
+      display: flex;
+
+      flex-direction: column;
+
+      justify-content: center;
+
+      align-items: center;
+
+      text-align: center;
+    }
+
+    .summary-box:nth-child(1) {
+      background: #d8f8e3;
+    }
+
+    .summary-box:nth-child(2) {
+      background: #fff5c4;
+    }
+
+    .summary-box:nth-child(3) {
+      background: #dceeff;
+    }
+
+    .summary-box:nth-child(4) {
+      background: #e7e5ff;
+    }
+
+    .summary-box:nth-child(5) {
+      background: #fff0bd;
+    }
+
+    .summary-box:nth-child(6) {
+      background: #ffe0e0;
+    }
+
+    .summary-icon {
+      font-size: 28px;
+
+      margin-bottom: 7px;
+    }
+
+    .summary-title {
+      font-size: 11px;
+
+      color: #334155;
+
+      font-weight: bold;
+    }
+
+    .summary-number {
+      margin-top: 4px;
+
+      font-size: 29px;
+
+      line-height: 1;
+
+      font-weight: bold;
+
+      color: #102a56;
+    }
+
+
+    /* =====================================================
+       TODAY
+    ===================================================== */
+
+    .today-grid {
+      display: grid;
+
+      grid-template-columns:
+        1fr 1fr;
+
+      gap: 14px;
+    }
+
+    .today-box {
+      min-height: 150px;
+
+      border-radius: 18px;
+
+      padding: 20px;
+
+      text-align: center;
+
+      display: flex;
+
+      flex-direction: column;
+
+      align-items: center;
+
+      justify-content: center;
+    }
+
+    .today-masuk {
+      background: #e2f9df;
+    }
+
+    .today-pulang {
+      background: #ffe4e4;
+    }
+
+    .today-label {
+      font-size: 13px;
+
+      font-weight: bold;
+
+      color: #334155;
+    }
+
+    .today-time {
+      margin-top: 9px;
+
+      font-size: 32px;
+
+      font-weight: bold;
+
+      color: #102a56;
+    }
+
+    .status-badge {
+      margin-top: 10px;
+
+      padding: 7px 11px;
+
+      border-radius: 30px;
+
+      background: white;
+
+      color: #475569;
+
+      font-size: 10px;
+
+      font-weight: bold;
+    }
+
+    .today-info {
+      margin-top: 14px;
+
+      padding: 13px 15px;
+
+      border-radius: 14px;
+
+      background: #f1f5f9;
+
+      color: #475569;
+
+      font-size: 13px;
+
+      line-height: 1.5;
+    }
+
+
+    /* =====================================================
+       ATTENDANCE
+    ===================================================== */
+
+    .attendance-card {
+      border:
+        1px solid #dce8f6;
+    }
+
+    .attendance-select-label {
+      font-size: 13px;
+
+      margin-bottom: 7px;
+    }
+
+    .jenis-info {
+      padding: 13px 15px;
+
+      margin-bottom: 16px;
+
+      border-radius: 14px;
+
+      background: #eff6ff;
+
+      color: #334155;
+
+      font-size: 13px;
+
+      line-height: 1.5;
+    }
+
+    .action-grid {
+      display: grid;
+
+      grid-template-columns:
+        1fr 1fr;
+
+      gap: 14px;
+    }
+
+    .action-button {
+      min-height: 105px;
+
+      border-radius: 19px;
+
+      color: white;
+
+      display: flex;
+
+      flex-direction: column;
+
+      align-items: center;
+
+      justify-content: center;
+
+      gap: 6px;
+
+      box-shadow:
+        0 7px 15px rgba(0,0,0,.09);
+    }
+
+    .action-button .action-icon {
+      font-size: 30px;
+    }
+
+    .action-button .action-text {
+      font-size: 18px;
+
+      font-weight: bold;
+    }
+
+    .btn-masuk {
+      background:
+        linear-gradient(
+          135deg,
+          #20b84b,
+          #16a34a
+        );
+    }
+
+    .btn-pulang {
+      background:
+        linear-gradient(
+          135deg,
+          #287ff0,
+          #1769e0
+        );
+    }
+
+    #statusArea button {
+      width: 100%;
+
+      min-height: 75px;
+
+      border-radius: 17px;
+
+      font-size: 17px;
+
+      font-weight: bold;
+
+      background:
+        linear-gradient(
+          135deg,
+          #287ff0,
+          #1769e0
+        );
+
+      color: white;
+    }
+
+
+    /* =====================================================
+       DETAIL FORM
+    ===================================================== */
+
+    .detail-form {
+      margin-top: 16px;
+
+      padding: 18px;
+
+      border-radius: 18px;
+
+      background: #f8fafc;
+
+      border:
+        1px solid #e2e8f0;
+    }
+
+    .detail-form-title {
+      font-size: 15px;
+
+      font-weight: bold;
+
+      color: #12366e;
+
+      margin-bottom: 15px;
+    }
+
+    .detail-form textarea {
+      width: 100%;
+
+      min-height: 95px;
+
+      padding: 14px 16px;
+
+      margin-bottom: 17px;
+
+      border:
+        1px solid #d3dce8;
+
+      border-radius: 15px;
+
+      background: white;
+
+      color: #102a56;
+
+      font-size: 16px;
+
+      font-family: inherit;
+
+      resize: vertical;
+
+      outline: none;
+    }
+
+    .detail-form input[type="file"] {
+      padding: 10px;
+
+      background: white;
+    }
+
+    .detail-required {
+      color: #dc2626;
+    }
+
+    .file-info {
+      margin-top: -8px;
+
+      margin-bottom: 15px;
+
+      color: #64748b;
+
+      font-size: 12px;
+
+      line-height: 1.5;
+    }
+
+
+    /* =====================================================
+       FOOTER
+    ===================================================== */
+
+    .footer {
+      text-align: center;
+
+      color: #94a3b8;
+
+      padding: 5px 5px 20px;
+
+      font-size: 11px;
+
+      line-height: 1.6;
+    }
+
+
+    /* =====================================================
+       POPUP ABSEN BERHASIL
+    ===================================================== */
+
+    #absenSuccessPopup {
+      position: fixed;
+
+      inset: 0;
+
+      display: none;
+
+      align-items: center;
+
+      justify-content: center;
+
+      background:
+        rgba(0, 0, 0, .55);
+
+      z-index: 99999;
+
+      padding: 20px;
+    }
+
+    #absenSuccessPopup.show {
+      display: flex;
+    }
+
+    .absen-success-box {
+      width: min(420px, 90vw);
+
+      background: white;
+
+      border-radius: 24px;
+
+      padding: 38px 25px;
+
+      text-align: center;
+
+      box-shadow:
+        0 25px 70px rgba(0,0,0,.30);
+
+      animation:
+        popupMasuk .25s ease;
+    }
+
+    @keyframes popupMasuk {
+
+      from {
+        transform: scale(.8);
+        opacity: 0;
+      }
+
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+    }
+
+    .absen-success-icon {
+      width: 90px;
+      height: 90px;
+
+      margin: 0 auto 20px;
+
+      border-radius: 50%;
+
+      background: #16a34a;
+
+      color: white;
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      font-size: 58px;
+
+      font-weight: 800;
+    }
+
+    .absen-success-title {
+      font-size: 30px;
+
+      font-weight: 800;
+
+      color: #15803d;
+
+      margin-bottom: 10px;
+    }
+
+    .absen-success-jenis {
+      font-size: 24px;
+
+      font-weight: 700;
+
+      color: #1f2937;
+
+      margin-bottom: 8px;
+    }
+
+    .absen-success-jam {
+      font-size: 20px;
+
+      font-weight: 600;
+
+      color: #64748b;
+    }
+
+
+    /* =====================================================
+       TABLET
+    ===================================================== */
+
+    @media (max-width: 850px) {
+
+      .summary-grid {
+        grid-template-columns:
+          repeat(3, 1fr);
+      }
+
+    }
+
+
+    /* =====================================================
+       MOBILE
+    ===================================================== */
+
+    @media (max-width: 600px) {
+
+      body {
+        background: #eef4fb;
+      }
+
+      #loginPage {
+        padding: 12px;
+      }
+
+      .login-box {
+        width: 100%;
+
+        max-width: none;
+
+        padding: 34px 24px;
+
+        border-radius: 24px;
+      }
+
+      .login-logo {
+        width: 96px;
+        height: 96px;
+
+        font-size: 50px;
+
+        margin-bottom: 20px;
+      }
+
+      .login-title {
+        font-size: 32px;
+      }
+
+      .login-subtitle {
+        font-size: 16px;
+
+        margin-bottom: 32px;
+      }
+
+      label {
+        font-size: 16px;
+
+        margin-bottom: 9px;
+      }
+
+      input,
+      select {
+        min-height: 62px;
+
+        padding: 16px 18px;
+
+        font-size: 18px;
+
+        margin-bottom: 20px;
+
+        border-radius: 16px;
+      }
+
+      .login-button {
+        min-height: 62px;
+
+        font-size: 18px;
+
+        border-radius: 16px;
+      }
+
+      .topbar-inner {
+        min-height: 62px;
+
+        padding: 9px 12px;
+      }
+
+      .topbar-icon {
+        width: 37px;
+        height: 37px;
+      }
+
+      .topbar-icon img {
+        width: 37px;
+        height: 37px;
+      }
+
+      .topbar-title {
+        font-size: 15px;
+      }
+
+      .topbar-subtitle {
+        font-size: 9px;
+      }
+
+      .logout-button {
+        min-height: 39px;
+
+        padding: 8px 10px;
+
+        font-size: 11px;
+      }
+
+      .container {
+        padding: 10px;
+      }
+
+      .card {
+        border-radius: 20px;
+
+        padding: 16px;
+
+        margin-bottom: 12px;
+      }
+
+      .profile-cover {
+        height: 82px;
+      }
+
+      .profile-content {
+        padding: 0 16px 18px;
+      }
+
+      .profile-main {
+        gap: 13px;
+
+        margin-top: -40px;
+
+        align-items: flex-end;
+      }
+
+      .profile-photo,
+      .photo-placeholder {
+        width: 91px;
+        height: 91px;
+
+        border-width: 5px;
+      }
+
+      .photo-placeholder {
+        font-size: 39px;
+      }
+
+      .photo-upload-button {
+        width: 33px;
+        height: 33px;
+
+        right: 0;
+        bottom: 3px;
+
+        font-size: 14px;
+      }
+
+      .profile-name-area {
+        padding-bottom: 5px;
+      }
+
+      .profile-name {
+        font-size: 19px;
+
+        line-height: 1.25;
+      }
+
+      .profile-role {
+        font-size: 12px;
+      }
+
+      .identity-grid {
+        grid-template-columns:
+          1fr 1fr;
+
+        gap: 8px;
+
+        margin-top: 15px;
+      }
+
+      .identity-item {
+        padding: 11px;
+
+        border-radius: 13px;
+      }
+
+      .identity-item:last-child {
+        grid-column: span 2;
+      }
+
+      .identity-icon {
+        font-size: 17px;
+      }
+
+      .identity-label {
+        font-size: 10px;
+      }
+
+      .identity-value {
+        font-size: 13px;
+      }
+
+      .clock-card {
+        padding: 24px 12px;
+
+        border-radius: 20px;
+      }
+
+      .clock-date {
+        font-size: 13px;
+      }
+
+      .clock {
+        font-size: 43px;
+
+        letter-spacing: 1px;
+      }
+
+      .clock-label {
+        font-size: 9px;
+      }
+
+      .section-header {
+        margin-bottom: 14px;
+      }
+
+      .section-icon {
+        width: 35px;
+        height: 35px;
+
+        font-size: 17px;
+      }
+
+      .section-title {
+        font-size: 17px;
+      }
+
+      .section-subtitle {
+        font-size: 10px;
+      }
+
+      .summary-grid {
+        grid-template-columns:
+          1fr 1fr;
+
+        gap: 8px;
+      }
+
+      .summary-box {
+        min-height: 112px;
+
+        border-radius: 15px;
+      }
+
+      .summary-icon {
+        font-size: 26px;
+      }
+
+      .summary-title {
+        font-size: 10px;
+      }
+
+      .summary-number {
+        font-size: 27px;
+      }
+
+      .today-grid {
+        gap: 8px;
+      }
+
+      .today-box {
+        min-height: 130px;
+
+        padding: 13px 6px;
+
+        border-radius: 15px;
+      }
+
+      .today-label {
+        font-size: 11px;
+      }
+
+      .today-time {
+        font-size: 25px;
+      }
+
+      .status-badge {
+        font-size: 9px;
+
+        padding: 6px 8px;
+      }
+
+      .today-info {
+        font-size: 12px;
+      }
+
+      .attendance-select-label {
+        font-size: 12px;
+      }
+
+      .jenis-info {
+        font-size: 12px;
+      }
+
+      .action-grid {
+        gap: 8px;
+      }
+
+      .action-button {
+        min-height: 100px;
+
+        border-radius: 17px;
+      }
+
+      .action-button .action-icon {
+        font-size: 28px;
+      }
+
+      .action-button .action-text {
+        font-size: 17px;
+      }
+
+      #statusArea button {
+        min-height: 72px;
+
+        font-size: 16px;
+      }
+
+      .detail-form {
+        padding: 15px;
+
+        border-radius: 16px;
+      }
+
+      .detail-form-title {
+        font-size: 14px;
+      }
+
+      .detail-form textarea {
+        min-height: 100px;
+
+        font-size: 16px;
+      }
+
+      .absen-success-box {
+        width: 90vw;
+
+        padding: 32px 20px;
+      }
+
+      .absen-success-icon {
+        width: 75px;
+        height: 75px;
+
+        font-size: 48px;
+      }
+
+      .absen-success-title {
+        font-size: 25px;
+      }
+
+      .absen-success-jenis {
+        font-size: 21px;
+      }
+
+      .absen-success-jam {
+        font-size: 18px;
+      }
+
+    }
+
+
+    /* =====================================================
+       HP SANGAT KECIL
+    ===================================================== */
+
+    @media (max-width: 380px) {
+
+      .container {
+        padding: 7px;
+      }
+
+      .card {
+        padding: 14px;
+      }
+
+      .profile-photo,
+      .photo-placeholder {
+        width: 82px;
+        height: 82px;
+      }
+
+      .profile-name {
+        font-size: 17px;
+      }
+
+      .clock {
+        font-size: 37px;
+      }
+
+      .summary-box {
+        min-height: 105px;
+      }
+
+      .summary-number {
+        font-size: 25px;
+      }
+
+      .today-time {
+        font-size: 22px;
+      }
+
+      .action-button {
+        min-height: 90px;
+      }
+
+      .action-button .action-text {
+        font-size: 15px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+
+<body>
+
+
+<!-- =====================================================
+     LOGIN
+===================================================== -->
+
+<div id="loginPage">
+
+  <div class="login-box">
+
+    <div class="login-logo">
+
+      <img
+        src="https://mtatv.net/wp-content/uploads/2026/08/cropped-lOGO-MTATV-CHANEL.png"
+        alt="MTA TV">
+
+    </div>
+
+
+    <h1 class="login-title">
+      ABSENSI ONLINE
+    </h1>
+
+
+    <div class="login-subtitle">
+      Sistem Kehadiran Karyawan MTA TV
+    </div>
+
+
+    <label for="employeeId">
+      ID Karyawan
+    </label>
+
+    <input
+      type="text"
+      id="employeeId"
+      placeholder="Masukkan ID Karyawan"
+      autocomplete="username">
+
+
+    <label for="employeePin">
+      PIN
+    </label>
+
+    <input
+      type="password"
+      id="employeePin"
+      inputmode="numeric"
+      maxlength="6"
+      placeholder="Masukkan PIN 6 digit"
+      autocomplete="current-password">
+
+
+    <button
+      type="button"
+      id="loginButton"
+      class="login-button"
+      onclick="loginEmployee()">
+
+      LOGIN
+
+    </button>
+
+
+    <div
+      id="loginStatus"
+      class="message">
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- =====================================================
+     POPUP ABSENSI BERHASIL
+===================================================== -->
+
+<div
+  id="absenSuccessPopup"
+  class="absen-success-popup">
+
+  <div class="absen-success-box">
+
+    <div class="absen-success-icon">
+      ✓
+    </div>
+
+    <div class="absen-success-title">
+      BERHASIL ABSEN
+    </div>
+
+    <div
+      id="absenSuccessJenis"
+      class="absen-success-jenis">
+
+      MASUK
+
+    </div>
+
+    <div
+      id="absenSuccessJam"
+      class="absen-success-jam">
+
+      00:00:00
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- =====================================================
+     DASHBOARD
+===================================================== -->
+
+<div
+  id="dashboardPage"
+  class="hidden">
+
+
+  <!-- =====================================================
+       TOPBAR
+  ===================================================== -->
+
+  <div class="topbar">
+
+    <div class="topbar-inner">
+
+      <div class="topbar-brand">
+
+        <div class="topbar-icon">
+
+          <img
+            src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjYeebk2coX6sPyAECAA4kjdJ95qP-9TkyC1J75HF41fSDymZCxx5u9SwKDxFLovgg77-xTKJGNYx7kmJGRN7CSypsbpj59OUtU4thwUknGlV2b5RF6hhZexMezlT_cNajMiYQlxwv9onGF/s1600/logo+mta+asli..jpg"
+            alt="Logo">
+
+        </div>
+
+
+        <div>
+
+          <div class="topbar-title">
+            ABSENSI MTA TV
+          </div>
+
+          <div class="topbar-subtitle">
+            SISTEM KEHADIRAN KARYAWAN
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <button
+        type="button"
+        class="logout-button"
+        onclick="logoutEmployee()">
+
+        KELUAR
+
+      </button>
+
+    </div>
+
+  </div>
+
+
+  <div class="container">
+
+
+    <!-- =================================================
+         IDENTITAS
+    ================================================== -->
+
+    <div class="card profile-card">
+
+      <div class="profile-cover"></div>
+
+
+      <div class="profile-content">
+
+
+        <div class="profile-main">
+
+
+          <div class="photo-wrapper">
+
+            <div
+              id="photoPlaceholder"
+              class="photo-placeholder">
+
+              👤
+
+            </div>
+
+
+            <img
+              id="employeePhoto"
+              class="profile-photo hidden"
+              alt="Foto Karyawan">
+
+
+            <button
+              type="button"
+              class="photo-upload-button"
+              onclick="pilihFoto()"
+              title="Upload foto">
+
+              📷
+
+            </button>
+
+
+            <input
+              type="file"
+              id="employeePhotoInput"
+              accept="image/jpeg,image/png,image/webp"
+              onchange="uploadFotoKaryawan(this.files[0])">
+
+          </div>
+
+
+          <div class="profile-name-area">
+
+            <div
+              id="showNama"
+              class="profile-name">
+
+              -
+
+            </div>
+
+
+            <div class="profile-role">
+              Karyawan Aktif
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <!-- IDENTITAS -->
+
+        <div class="identity-grid">
+
+
+          <div class="identity-item">
+
+            <div class="identity-icon">
+              🪪
+            </div>
+
+            <div class="identity-label">
+              ID KARYAWAN
+            </div>
+
+            <div
+              id="showId"
+              class="identity-value">
+
+              -
+
+            </div>
+
+          </div>
+
+
+          <div class="identity-item">
+
+            <div class="identity-icon">
+              💼
+            </div>
+
+            <div class="identity-label">
+              JABATAN
+            </div>
+
+            <div
+              id="showJabatan"
+              class="identity-value">
+
+              -
+
+            </div>
+
+          </div>
+
+
+          <div class="identity-item">
+
+            <div class="identity-icon">
+              🏢
+            </div>
+
+            <div class="identity-label">
+              DEPARTEMEN
+            </div>
+
+            <div
+              id="showDepartemen"
+              class="identity-value">
+
+              -
+
+            </div>
+
+          </div>
+
+
+        </div>
+
+
+        <!-- JAM KERJA -->
+
+        <div class="identity-grid">
+
+
+          <div class="identity-item">
+
+            <div class="identity-icon">
+              ⏱️
+            </div>
+
+            <div class="identity-label">
+              JENIS JAM KERJA
+            </div>
+
+            <div
+              id="showJenisJamKerja"
+              class="identity-value">
+
+              -
+
+            </div>
+
+          </div>
+
+
+          <div class="identity-item">
+
+            <div class="identity-icon">
+              🔄
+            </div>
+
+            <div class="identity-label">
+              SHIFT
+            </div>
+
+            <div
+              id="showShift"
+              class="identity-value">
+
+              -
+
+            </div>
+
+          </div>
+
+
+          <div class="identity-item">
+
+            <div class="identity-icon">
+              🕐
+            </div>
+
+            <div class="identity-label">
+              JAM KERJA
+            </div>
+
+            <div
+              id="showJamKerja"
+              class="identity-value">
+
+              -
+
+            </div>
+
+          </div>
+
+
+        </div>
+
+
+        <div
+          id="photoStatus"
+          class="photo-status">
+        </div>
+
+
+      </div>
+
+    </div>
+
+
+    <!-- =================================================
+         JAM DIGITAL
+    ================================================== -->
+
+    <div class="card clock-card">
+
+      <div
+        id="todayDate"
+        class="clock-date">
+
+        -
+
+      </div>
+
+
+      <div
+        id="digitalClock"
+        class="clock">
+
+        00:00:00
+
+      </div>
+
+
+      <div class="clock-label">
+        WAKTU SISTEM
+      </div>
+
+    </div>
+
+
+    <!-- =================================================
+         REKAP
+    ================================================== -->
+
+    <div class="card">
+
+      <div class="section-header">
+
+        <div class="section-icon">
+          📊
+        </div>
+
+
+        <div>
+
+          <h3 class="section-title">
+            Rekap Kehadiran
+          </h3>
+
+          <div class="section-subtitle">
+            Ringkasan data absensi
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <div class="summary-grid">
+
+
+        <div class="summary-box">
+
+          <div class="summary-icon">
+            🧑
+          </div>
+
+          <div class="summary-title">
+            HADIR
+          </div>
+
+          <div
+            id="summaryHadir"
+            class="summary-number">
+
+            0
+
+          </div>
+
+        </div>
+
+
+        <div class="summary-box">
+
+          <div class="summary-icon">
+            ⏰
+          </div>
+
+          <div class="summary-title">
+            TERLAMBAT
+          </div>
+
+          <div
+            id="summaryTerlambat"
+            class="summary-number">
+
+            0
+
+          </div>
+
+        </div>
+
+
+        <div class="summary-box">
+
+          <div class="summary-icon">
+            🚗
+          </div>
+
+          <div class="summary-title">
+            DINAS LUAR
+          </div>
+
+          <div
+            id="summaryDinasLuar"
+            class="summary-number">
+
+            0
+
+          </div>
+
+        </div>
+
+
+        <div class="summary-box">
+
+          <div class="summary-icon">
+            🏖️
+          </div>
+
+          <div class="summary-title">
+            CUTI
+          </div>
+
+          <div
+            id="summaryCuti"
+            class="summary-number">
+
+            0
+
+          </div>
+
+        </div>
+
+
+        <div class="summary-box">
+
+          <div class="summary-icon">
+            📝
+          </div>
+
+          <div class="summary-title">
+            IZIN
+          </div>
+
+          <div
+            id="summaryIzin"
+            class="summary-number">
+
+            0
+
+          </div>
+
+        </div>
+
+
+        <div class="summary-box">
+
+          <div class="summary-icon">
+            🏥
+          </div>
+
+          <div class="summary-title">
+            SAKIT
+          </div>
+
+          <div
+            id="summarySakit"
+            class="summary-number">
+
+            0
+
+          </div>
+
+        </div>
+
+
+      </div>
+
+    </div>
+
+
+    <!-- =================================================
+         ABSENSI HARI INI
+    ================================================== -->
+
+    <div class="card">
+
+      <div class="section-header">
+
+        <div class="section-icon">
+          📅
+        </div>
+
+
+        <div>
+
+          <h3 class="section-title">
+            Absensi Hari Ini
+          </h3>
+
+          <div class="section-subtitle">
+            Status kehadiran hari ini
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <div class="today-grid">
+
+
+        <div class="today-box today-masuk">
+
+          <div class="today-label">
+            🕐 JAM MASUK
+          </div>
+
+
+          <div
+            id="todayJamMasuk"
+            class="today-time">
+
+            -
+
+          </div>
+
+
+          <div
+            id="todayMasukStatus"
+            class="status-badge">
+
+            BELUM ABSEN
+
+          </div>
+
+        </div>
+
+
+        <div class="today-box today-pulang">
+
+          <div class="today-label">
+            🕔 JAM PULANG
+          </div>
+
+
+          <div
+            id="todayJamPulang"
+            class="today-time">
+
+            -
+
+          </div>
+
+
+          <div
+            id="todayPulangStatus"
+            class="status-badge">
+
+            BELUM ABSEN
+
+          </div>
+
+        </div>
+
+
+      </div>
+
+
+      <div
+        id="todayJenis"
+        class="today-info">
+
+        Belum ada absensi hari ini.
+
+      </div>
+
+    </div>
+
+
+    <!-- =================================================
+         INPUT ABSENSI
+    ================================================== -->
+
+    <div class="card attendance-card">
+
+
+      <div class="section-header">
+
+        <div class="section-icon">
+          📝
+        </div>
+
+
+        <div>
+
+          <h3 class="section-title">
+            Input Absensi
+          </h3>
+
+          <div class="section-subtitle">
+            Pilih jenis kehadiran
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <label
+        class="attendance-select-label"
+        for="jenisKehadiran">
+
+        Jenis Kehadiran
+
+      </label>
+
+
+      <select
+        id="jenisKehadiran"
+        onchange="ubahJenis()">
+
+        <option value="HADIR">
+          🟢 HADIR
+        </option>
+
+        <option value="DINAS LUAR">
+          🔵 DINAS LUAR
+        </option>
+
+        <option value="CUTI">
+          🟣 CUTI
+        </option>
+
+        <option value="IZIN">
+          🟡 IZIN
+        </option>
+
+        <option value="SAKIT">
+          🔴 SAKIT
+        </option>
+
+      </select>
+
+
+      <div
+        id="jenisInfo"
+        class="jenis-info">
+
+        HADIR membutuhkan GPS dan harus berada
+        dalam radius kantor.
+
+      </div>
+
+
+      <div
+        id="detailFormArea"
+        class="detail-form hidden">
+      </div>
+
+
+      <!-- MASUK / PULANG -->
+
+      <div
+        id="actionArea"
+        class="action-grid">
+
+
+        <button
+          type="button"
+          class="action-button btn-masuk"
+          onclick="submitAttendance('MASUK')">
+
+          <div class="action-icon">
+            📍
+          </div>
+
+          <div class="action-text">
+            MASUK
+          </div>
+
+        </button>
+
+
+        <button
+          type="button"
+          class="action-button btn-pulang"
+          onclick="submitAttendance('PULANG')">
+
+          <div class="action-icon">
+            🏠
+          </div>
+
+          <div class="action-text">
+            PULANG
+          </div>
+
+        </button>
+
+
+      </div>
+
+
+      <!-- STATUS -->
+
+      <div
+        id="statusArea"
+        class="hidden">
+
+        <button
+          type="button"
+          onclick="submitAttendance('CATAT STATUS')">
+
+          📝 &nbsp; CATAT STATUS
+
+        </button>
+
+      </div>
+
+
+      <div
+        id="attendanceStatus"
+        class="message">
+      </div>
+
+
+    </div>
+
+
+    <!-- =================================================
+         FOOTER
+    ================================================== -->
+
+    <div class="footer">
+
+      MTA TV Channel Terpilih
+
+      <br>
+
+      "Absensi ini bukan sekadar catatan,
+      melainkan amal yang dipertanggungjawabkan
+      kepada Allah. Hadirku karena ikhlas,
+      ketidakhadiranku karena izin-Nya.
+      Tidak ada kebohongan, hanya kebenaran."
+
+    </div>
+
+
+  </div>
+
+</div>
+
+
+<!-- =====================================================
+     JAVASCRIPT
+===================================================== -->
+
+<script>
+
+
+/* =====================================================
+   VARIABLE
+===================================================== */
+
+let employeeToken = null;
+
+let employeeData = null;
+
+
+/* =====================================================
+   LOGIN
+===================================================== */
+
+function loginEmployee() {
+
+  const idElement =
+    document.getElementById('employeeId');
+
+  const pinElement =
+    document.getElementById('employeePin');
+
+
+  const id =
+    idElement
+      ? idElement.value.trim()
+      : '';
+
+
+  const pin =
+    pinElement
+      ? pinElement.value.trim()
+      : '';
+
+
+  if (!id) {
+
+    showStatus(
+      'loginStatus',
+      'ID karyawan wajib diisi.',
+      'error'
+    );
+
+    return;
+  }
+
+
+  if (!/^\d{6}$/.test(pin)) {
+
+    showStatus(
+      'loginStatus',
+      'PIN harus terdiri dari 6 digit.',
+      'error'
+    );
+
+    return;
+  }
+
+
+  const btn =
+    document.getElementById('loginButton');
+
+
+  if (btn) {
+
+    btn.disabled = true;
+
+    btn.textContent =
+      'MEMPROSES...';
+
+  }
+
+
+  google.script.run
+
+    .withSuccessHandler(
+      function(result) {
+
+        if (btn) {
+
+          btn.disabled = false;
+
+          btn.textContent =
+            'LOGIN';
+
+        }
+
+
+        if (
+          !result ||
+          !result.success
+        ) {
+
+          showStatus(
+            'loginStatus',
+            result && result.message
+              ? result.message
+              : 'Login gagal.',
+            'error'
+          );
+
+          return;
+        }
+
+
+        employeeToken =
+          result.token;
+
+
+        employeeData =
+          result.employee;
+
+
+        sessionStorage.setItem(
+          'employeeToken',
+          employeeToken
+        );
+
+
+        tampilkanDashboard();
+
+      }
+    )
+
+
+    .withFailureHandler(
+      function(error) {
+
+        if (btn) {
+
+          btn.disabled = false;
+
+          btn.textContent =
+            'LOGIN';
+
+        }
+
+
+        showStatus(
+          'loginStatus',
+          error && error.message
+            ? error.message
+            : 'Terjadi kesalahan saat login.',
+          'error'
+        );
+
+      }
+    )
+
+
+    .loginEmployee(
+      id,
+      pin
+    );
+
+}
+
+
+/* =====================================================
+   DASHBOARD
+===================================================== */
+
+function tampilkanDashboard() {
+
+  const loginPage =
+    document.getElementById('loginPage');
+
+  const dashboardPage =
+    document.getElementById('dashboardPage');
+
+
+  if (loginPage) {
+
+    loginPage.classList.add('hidden');
+
+  }
+
+
+  if (dashboardPage) {
+
+    dashboardPage.classList.remove('hidden');
+
+  }
+
+
+  if (!employeeData) {
+    return;
+  }
+
+
+  const showId =
+    document.getElementById('showId');
+
+  const showNama =
+    document.getElementById('showNama');
+
+  const showJabatan =
+    document.getElementById('showJabatan');
+
+  const showDepartemen =
+    document.getElementById('showDepartemen');
+
+
+  if (showId) {
+
+    showId.textContent =
+      employeeData.id || '';
+
+  }
+
+
+  if (showNama) {
+
+    showNama.textContent =
+      employeeData.nama || '';
+
+  }
+
+
+  if (showJabatan) {
+
+    showJabatan.textContent =
+      employeeData.jabatan || '-';
+
+  }
+
+
+  if (showDepartemen) {
+
+    showDepartemen.textContent =
+      employeeData.departemen || '-';
+
+  }
+
+
+  /* =====================================================
+     INFORMASI JAM KERJA
+  ===================================================== */
+
+  const jenisJamKerja =
+    document.getElementById(
+      'showJenisJamKerja'
+    );
+
+  const shift =
+    document.getElementById(
+      'showShift'
+    );
+
+  const jamKerja =
+    document.getElementById(
+      'showJamKerja'
+    );
+
+
+  if (jenisJamKerja) {
+
+    jenisJamKerja.textContent =
+      employeeData.jenisJamKerja ||
+      'REGULER';
+
+  }
+
+
+  if (shift) {
+
+    shift.textContent =
+      employeeData.shift || '-';
+
+  }
+
+
+  if (jamKerja) {
+
+    const jenisJam =
+      String(
+        employeeData.jenisJamKerja ||
+        'REGULER'
+      ).toUpperCase();
+
+
+    if (
+      jenisJam === 'SHIFT' &&
+      employeeData.jamMasukKerja &&
+      employeeData.jamPulangKerja
+    ) {
+
+      jamKerja.textContent =
+        employeeData.jamMasukKerja +
+        ' - ' +
+        employeeData.jamPulangKerja;
+
+    }
+
+    else if (
+      jenisJam === 'REGULER'
+    ) {
+
+      jamKerja.textContent =
+        'Belum absen';
+
+    }
+
+    else {
+
+      jamKerja.textContent =
+        '-';
+
+    }
+
+  }
+
+
+  ubahJenis();
+
+  loadEmployeeDashboard();
+
+  loadEmployeePhoto();
+
+}
+
+
+/* =====================================================
+   LOAD DASHBOARD
+===================================================== */
+
+function loadEmployeeDashboard() {
+
+  if (!employeeToken) {
+    return;
+  }
+
+
+  google.script.run
+
+    .withSuccessHandler(
+      function(data) {
+
+        if (
+          !data ||
+          !data.success
+        ) {
+
+          return;
+        }
+
+
+        renderEmployeeDashboard(data);
+
+      }
+    )
+
+
+    .withFailureHandler(
+      function(error) {
+
+        console.log(
+          'Dashboard error:',
+          error
+        );
+
+      }
+    )
+
+
+    .getEmployeeDashboard(
+      employeeToken
+    );
+
+}
+
+
+/* =====================================================
+   RENDER DASHBOARD
+===================================================== */
+
+function renderEmployeeDashboard(data) {
+
+  const today =
+    data.today || {};
+
+  const summary =
+    data.summary || {};
+
+
+  /* =====================================================
+     UPDATE JAM KERJA
+  ===================================================== */
+
+  const jamKerja =
+    document.getElementById(
+      'showJamKerja'
+    );
+
+
+  const jenisJamKerja =
+    String(
+      employeeData &&
+      employeeData.jenisJamKerja
+        ? employeeData.jenisJamKerja
+        : 'REGULER'
+    ).toUpperCase();
+
+
+  const jenisAbsensi =
+    String(
+      today.jenis || ''
+    ).toUpperCase();
+
+
+  if (jamKerja) {
+
+    if (
+      jenisJamKerja === 'REGULER' &&
+      jenisAbsensi === 'HADIR' &&
+      today.jamMasuk
+    ) {
+
+      jamKerja.textContent =
+        '8 Jam';
+
+    }
+
+    else if (
+      jenisAbsensi === 'DINAS LUAR'
+    ) {
+
+      jamKerja.textContent =
+        '-';
+
+    }
+
+    else if (
+      jenisAbsensi === 'CUTI' ||
+      jenisAbsensi === 'IZIN' ||
+      jenisAbsensi === 'SAKIT'
+    ) {
+
+      jamKerja.textContent =
+        '-';
+
+    }
+
+    else if (
+      jenisJamKerja === 'REGULER'
+    ) {
+
+      jamKerja.textContent =
+        'Belum absen';
+
+    }
+
+  }
+
+
+  setText(
+    'summaryHadir',
+    summary.hadir || 0
+  );
+
+
+  setText(
+    'summaryTerlambat',
+    summary.terlambat || 0
+  );
+
+
+  setText(
+    'summaryDinasLuar',
+    summary.dinasLuar || 0
+  );
+
+
+  setText(
+    'summaryCuti',
+    summary.cuti || 0
+  );
+
+
+  setText(
+    'summaryIzin',
+    summary.izin || 0
+  );
+
+
+  setText(
+    'summarySakit',
+    summary.sakit || 0
+  );
+
+
+  setText(
+    'todayJamMasuk',
+    today.jamMasuk || '-'
+  );
+
+
+  setText(
+    'todayJamPulang',
+    today.jamPulang || '-'
+  );
+
+
+  setText(
+    'todayMasukStatus',
+    today.jamMasuk
+      ? 'SUDAH ABSEN'
+      : 'BELUM ABSEN'
+  );
+
+
+  setText(
+    'todayPulangStatus',
+    today.jamPulang
+      ? 'SUDAH ABSEN'
+      : 'BELUM ABSEN'
+  );
+
+
+  if (today.jenis) {
+
+    let teks =
+      'Jenis hari ini: ' +
+      today.jenis;
+
+
+    if (today.terlambat) {
+
+      teks +=
+        ' • TERLAMBAT';
+
+    }
+
+
+    setText(
+      'todayJenis',
+      teks
+    );
+
+  }
+
+  else {
+
+    setText(
+      'todayJenis',
+      'Belum ada absensi hari ini.'
+    );
+
+  }
+
+}
+
+
+/* =====================================================
+   HELPER TEXT
+===================================================== */
+
+function setText(
+  id,
+  value
+) {
+
+  const element =
+    document.getElementById(id);
+
+
+  if (element) {
+
+    element.textContent =
+      value;
+
+  }
+
+}
+
+
+/* =====================================================
+   FOTO PROFIL
+===================================================== */
+
+function pilihFoto() {
+
+  const input =
+    document.getElementById(
+      'employeePhotoInput'
+    );
+
+
+  if (input) {
+
+    input.click();
+
+  }
+
+}
+
+
+function uploadFotoKaryawan(file) {
+
+  if (!file) {
+    return;
+  }
+
+
+  if (!employeeToken) {
+
+    showStatus(
+      'attendanceStatus',
+      'Sesi login tidak ditemukan.',
+      'error'
+    );
+
+    return;
+  }
+
+
+  const allowedTypes = [
+
+    'image/jpeg',
+    'image/png',
+    'image/webp'
+
+  ];
+
+
+  if (!allowedTypes.includes(file.type)) {
+
+    setPhotoStatus(
+      'Format foto harus JPG, PNG, atau WEBP.'
+    );
+
+    return;
+
+  }
+
+
+  if (
+    file.size >
+    5 * 1024 * 1024
+  ) {
+
+    setPhotoStatus(
+      'Ukuran foto maksimal 5 MB.'
+    );
+
+    return;
+
+  }
+
+
+  setPhotoStatus(
+    'Memproses foto...'
+  );
+
+
+  const reader =
+    new FileReader();
+
+
+  reader.onload =
+    function(event) {
+
+      const dataUrl =
+        event.target.result;
+
+
+      tampilkanFoto(dataUrl);
+
+
+      setPhotoStatus(
+        'Menyimpan foto...'
+      );
+
+
+      google.script.run
+
+        .withSuccessHandler(
+          function(result) {
+
+            if (
+              result &&
+              result.success
+            ) {
+
+              setPhotoStatus(
+                'Foto berhasil disimpan.'
+              );
+
+
+              if (result.dataUrl) {
+
+                tampilkanFoto(
+                  result.dataUrl
+                );
+
+              }
+
+            }
+
+            else {
+
+              setPhotoStatus(
+                result &&
+                result.message
+                  ? result.message
+                  : 'Foto gagal disimpan.'
+              );
+
+            }
+
+          }
+        )
+
+
+        .withFailureHandler(
+          function(error) {
+
+            setPhotoStatus(
+              error && error.message
+                ? error.message
+                : 'Terjadi kesalahan saat menyimpan foto.'
+            );
+
+          }
+        )
+
+
+        .uploadEmployeePhoto(
+          employeeToken,
+          dataUrl,
+          file.name
+        );
+
+    };
+
+
+  reader.onerror =
+    function() {
+
+      setPhotoStatus(
+        'Foto tidak dapat dibaca.'
+      );
+
+    };
+
+
+  reader.readAsDataURL(file);
+
+}
+
+
+function loadEmployeePhoto() {
+
+  if (!employeeToken) {
+    return;
+  }
+
+
+  google.script.run
+
+    .withSuccessHandler(
+      function(result) {
+
+        if (
+          result &&
+          result.success &&
+          result.dataUrl
+        ) {
+
+          tampilkanFoto(
+            result.dataUrl
+          );
+
+        }
+
+      }
+    )
+
+
+    .withFailureHandler(
+      function(error) {
+
+        console.log(
+          'Foto tidak tersedia:',
+          error
+        );
+
+      }
+    )
+
+
+    .getEmployeePhoto(
+      employeeToken
+    );
+
+}
+
+
+function tampilkanFoto(dataUrl) {
+
+  const img =
+    document.getElementById(
+      'employeePhoto'
+    );
+
+  const placeholder =
+    document.getElementById(
+      'photoPlaceholder'
+    );
+
+
+  if (
+    !img ||
+    !placeholder
+  ) {
+
+    return;
+
+  }
+
+
+  img.src =
+    dataUrl;
+
+
+  img.classList.remove(
+    'hidden'
+  );
+
+
+  placeholder.classList.add(
+    'hidden'
+  );
+
+}
+
+
+function setPhotoStatus(message) {
+
+  const element =
+    document.getElementById(
+      'photoStatus'
+    );
+
+
+  if (element) {
+
+    element.textContent =
+      message || '';
+
+  }
+
+}
+
+
+/* =====================================================
+   SESSION
+===================================================== */
+
+function checkSession() {
+
+  const token =
+    sessionStorage.getItem(
+      'employeeToken'
+    );
+
+
+  if (!token) {
+    return;
+  }
+
+
+  google.script.run
+
+    .withSuccessHandler(
+      function(result) {
+
+        if (
+          result &&
+          result.success &&
+          result.employee
+        ) {
+
+          employeeToken =
+            token;
+
+
+          employeeData =
+            result.employee;
+
+
+          tampilkanDashboard();
+
+        }
+
+        else {
+
+          sessionStorage.removeItem(
+            'employeeToken'
+          );
+
+        }
+
+      }
+    )
+
+
+    .withFailureHandler(
+      function() {
+
+        sessionStorage.removeItem(
+          'employeeToken'
+        );
+
+      }
+    )
+
+
+    .checkEmployeeSession(
+      token
+    );
+
+}
+
+
+/* =====================================================
+   JENIS KEHADIRAN
+===================================================== */
+
+function ubahJenis() {
+
+  const select =
+    document.getElementById(
+      'jenisKehadiran'
+    );
+
+
+  const jenis =
+    select
+      ? select.value
+      : 'HADIR';
+
+
+  const actionArea =
+    document.getElementById(
+      'actionArea'
+    );
+
+
+  const statusArea =
+    document.getElementById(
+      'statusArea'
+    );
+
+
+  const info =
+    document.getElementById(
+      'jenisInfo'
+    );
+
+
+  const detailForm =
+    document.getElementById(
+      'detailFormArea'
+    );
+
+
+  if (
+    !actionArea ||
+    !statusArea ||
+    !info ||
+    !detailForm
+  ) {
+
+    return;
+
+  }
+
+
+  detailForm.innerHTML = '';
+
+  detailForm.classList.add(
+    'hidden'
+  );
+
+
+  if (jenis === 'HADIR') {
+
+    actionArea.classList.remove(
+      'hidden'
+    );
+
+    statusArea.classList.add(
+      'hidden'
+    );
+
+
+    info.textContent =
+      'HADIR membutuhkan GPS dan harus berada dalam radius kantor.';
+
+
+    return;
+  }
+
+
+  if (jenis === 'DINAS LUAR') {
+
+    actionArea.classList.remove(
+      'hidden'
+    );
+
+    statusArea.classList.add(
+      'hidden'
+    );
+
+
+    info.textContent =
+      'DINAS LUAR membutuhkan GPS, tetapi tidak dibatasi radius kantor.';
+
+
+    tampilkanFormDinasLuar();
+
+
+    return;
+  }
+
+
+  actionArea.classList.add(
+    'hidden'
+  );
+
+  statusArea.classList.remove(
+    'hidden'
+  );
+
+
+  if (jenis === 'CUTI') {
+
+    info.textContent =
+      'Silakan isi data cuti sebelum mencatat status.';
+
+
+    tampilkanFormCuti();
+
+    return;
+  }
+
+
+  if (jenis === 'IZIN') {
+
+    info.textContent =
+      'Silakan isi alasan izin sebelum mencatat status.';
+
+
+    tampilkanFormIzin();
+
+    return;
+  }
+
+
+  if (jenis === 'SAKIT') {
+
+    info.textContent =
+      'Silakan isi keterangan sakit dan upload surat dokter.';
+
+
+    tampilkanFormSakit();
+
+    return;
+  }
+
+}
+
+
+/* =====================================================
+   FORM DINAS LUAR
+===================================================== */
+
+function tampilkanFormDinasLuar() {
+
+  const area =
+    document.getElementById(
+      'detailFormArea'
+    );
+
+
+  if (!area) {
+    return;
+  }
+
+
+  area.innerHTML = `
+
+    <div class="detail-form-title">
+      🚗 Detail Dinas Luar
+    </div>
+
+    <label>
+      Tujuan Dinas Luar
+      <span class="detail-required">*</span>
+    </label>
+
+    <input
+      type="text"
+      id="dinasTujuan"
+      placeholder="Contoh: Lokasi (Kota/kab/kec/kel/desa)">
+
+
+    <label>
+      Keperluan
+      <span class="detail-required">*</span>
+    </label>
+
+    <textarea
+      id="dinasKeperluan"
+      placeholder="Jelaskan keperluan dinas luar..."></textarea>
+
+
+    <label>
+      Keterangan Tambahan
+    </label>
+
+    <textarea
+      id="dinasKeterangan"
+      placeholder="Keterangan tambahan jika ada..."></textarea>
+
+  `;
+
+
+  area.classList.remove(
+    'hidden'
+  );
+
+}
+
+
+/* =====================================================
+   FORM CUTI
+===================================================== */
+
+function tampilkanFormCuti() {
+
+  const area =
+    document.getElementById(
+      'detailFormArea'
+    );
+
+
+  if (!area) {
+    return;
+  }
+
+
+  area.innerHTML = `
+
+    <div class="detail-form-title">
+      🏖️ Pengajuan Cuti
+    </div>
+
+    <label>
+      Tanggal Mulai
+      <span class="detail-required">*</span>
+    </label>
+
+    <input
+      type="date"
+      id="cutiTanggalMulai">
+
+
+    <label>
+      Tanggal Selesai
+      <span class="detail-required">*</span>
+    </label>
+
+    <input
+      type="date"
+      id="cutiTanggalSelesai">
+
+
+    <label>
+      Alasan Cuti
+      <span class="detail-required">*</span>
+    </label>
+
+    <textarea
+      id="cutiAlasan"
+      placeholder="Contoh: Keperluan keluarga..."></textarea>
+
+
+    <label>
+      Keterangan Tambahan
+    </label>
+
+    <textarea
+      id="cutiKeterangan"
+      placeholder="Keterangan tambahan jika ada..."></textarea>
+
+  `;
+
+
+  area.classList.remove(
+    'hidden'
+  );
+
+}
+
+
+/* =====================================================
+   FORM IZIN
+===================================================== */
+
+function tampilkanFormIzin() {
+
+  const area =
+    document.getElementById(
+      'detailFormArea'
+    );
+
+
+  if (!area) {
+    return;
+  }
+
+
+  area.innerHTML = `
+
+    <div class="detail-form-title">
+      📝 Pengajuan Izin
+    </div>
+
+    <label>
+      Tanggal Izin
+      <span class="detail-required">*</span>
+    </label>
+
+    <input
+      type="date"
+      id="izinTanggal">
+
+
+    <label>
+      Alasan Izin
+      <span class="detail-required">*</span>
+    </label>
+
+    <textarea
+      id="izinAlasan"
+      placeholder="Jelaskan alasan izin..."></textarea>
+
+
+    <label>
+      Keterangan Tambahan
+    </label>
+
+    <textarea
+      id="izinKeterangan"
+      placeholder="Keterangan tambahan jika ada..."></textarea>
+
+  `;
+
+
+  area.classList.remove(
+    'hidden'
+  );
+
+}
+
+
+/* =====================================================
+   FORM SAKIT
+===================================================== */
+
+function tampilkanFormSakit() {
+
+  const area =
+    document.getElementById(
+      'detailFormArea'
+    );
+
+
+  if (!area) {
+    return;
+  }
+
+
+  area.innerHTML = `
+
+    <div class="detail-form-title">
+      🏥 Keterangan Sakit
+    </div>
+
+    <label>
+      Tanggal Sakit
+      <span class="detail-required">*</span>
+    </label>
+
+    <input
+      type="date"
+      id="sakitTanggal">
+
+
+    <label>
+      Keterangan Sakit
+      <span class="detail-required">*</span>
+    </label>
+
+    <textarea
+      id="sakitKeterangan"
+      placeholder="Jelaskan kondisi atau keterangan sakit..."></textarea>
+
+
+    <label>
+      Surat Dokter
+      <span class="detail-required">*</span>
+    </label>
+
+    <input
+      type="file"
+      id="sakitDokumen"
+      accept=".pdf,.jpg,.jpeg,.png">
+
+
+    <div class="file-info">
+
+      Format yang diperbolehkan:
+      PDF, JPG, JPEG, PNG.
+      Maksimal 5 MB.
+
+    </div>
+
+  `;
+
+
+  area.classList.remove(
+    'hidden'
+  );
+
+}
+
+
+/* =====================================================
+   AMBIL DETAIL FORM
+===================================================== */
+
+function ambilDetailAbsensi() {
+
+  const jenisElement =
+    document.getElementById(
+      'jenisKehadiran'
+    );
+
+
+  const jenis =
+    jenisElement
+      ? jenisElement.value
+      : '';
+
+
+  /* =========================
+     DINAS LUAR
+  ========================= */
+
+  if (jenis === 'DINAS LUAR') {
+
+    const tujuanElement =
+      document.getElementById(
+        'dinasTujuan'
+      );
+
+
+    const keperluanElement =
+      document.getElementById(
+        'dinasKeperluan'
+      );
+
+
+    const keteranganElement =
+      document.getElementById(
+        'dinasKeterangan'
+      );
+
+
+    const tujuan =
+      tujuanElement
+        ? tujuanElement.value.trim()
+        : '';
+
+
+    const keperluan =
+      keperluanElement
+        ? keperluanElement.value.trim()
+        : '';
+
+
+    const keterangan =
+      keteranganElement
+        ? keteranganElement.value.trim()
+        : '';
+
+
+    if (!tujuan) {
+
+      throw new Error(
+        'Tujuan dinas luar wajib diisi.'
+      );
+
+    }
+
+
+    if (!keperluan) {
+
+      throw new Error(
+        'Keperluan dinas luar wajib diisi.'
+      );
+
+    }
+
+
+    return {
+
+      tujuan: tujuan,
+
+      keperluan: keperluan,
+
+      keterangan: keterangan
+
+    };
+
+  }
+
+
+  /* =========================
+     CUTI
+  ========================= */
+
+  if (jenis === 'CUTI') {
+
+    const tanggalMulaiElement =
+      document.getElementById(
+        'cutiTanggalMulai'
+      );
+
+
+    const tanggalSelesaiElement =
+      document.getElementById(
+        'cutiTanggalSelesai'
+      );
+
+
+    const alasanElement =
+      document.getElementById(
+        'cutiAlasan'
+      );
+
+
+    const keteranganElement =
+      document.getElementById(
+        'cutiKeterangan'
+      );
+
+
+    const tanggalMulai =
+      tanggalMulaiElement
+        ? tanggalMulaiElement.value
+        : '';
+
+
+    const tanggalSelesai =
+      tanggalSelesaiElement
+        ? tanggalSelesaiElement.value
+        : '';
+
+
+    const alasan =
+      alasanElement
+        ? alasanElement.value.trim()
+        : '';
+
+
+    const keterangan =
+      keteranganElement
+        ? keteranganElement.value.trim()
+        : '';
+
+
+    if (!tanggalMulai) {
+
+      throw new Error(
+        'Tanggal mulai cuti wajib diisi.'
+      );
+
+    }
+
+
+    if (!tanggalSelesai) {
+
+      throw new Error(
+        'Tanggal selesai cuti wajib diisi.'
+      );
+
+    }
+
+
+    if (tanggalSelesai < tanggalMulai) {
+
+      throw new Error(
+        'Tanggal selesai tidak boleh sebelum tanggal mulai.'
+      );
+
+    }
+
+
+    if (!alasan) {
+
+      throw new Error(
+        'Alasan cuti wajib diisi.'
+      );
+
+    }
+
+
+    return {
+
+      tanggalMulai:
+        tanggalMulai,
+
+      tanggalSelesai:
+        tanggalSelesai,
+
+      alasan:
+        alasan,
+
+      keterangan:
+        keterangan
+
+    };
+
+  }
+
+
+  /* =========================
+     IZIN
+  ========================= */
+
+  if (jenis === 'IZIN') {
+
+    const tanggalElement =
+      document.getElementById(
+        'izinTanggal'
+      );
+
+
+    const alasanElement =
+      document.getElementById(
+        'izinAlasan'
+      );
+
+
+    const keteranganElement =
+      document.getElementById(
+        'izinKeterangan'
+      );
+
+
+    const tanggal =
+      tanggalElement
+        ? tanggalElement.value
+        : '';
+
+
+    const alasan =
+      alasanElement
+        ? alasanElement.value.trim()
+        : '';
+
+
+    const keterangan =
+      keteranganElement
+        ? keteranganElement.value.trim()
+        : '';
+
+
+    if (!tanggal) {
+
+      throw new Error(
+        'Tanggal izin wajib diisi.'
+      );
+
+    }
+
+
+    if (!alasan) {
+
+      throw new Error(
+        'Alasan izin wajib diisi.'
+      );
+
+    }
+
+
+    return {
+
+      tanggal:
+        tanggal,
+
+      alasan:
+        alasan,
+
+      keterangan:
+        keterangan
+
+    };
+
+  }
+
+
+  /* =========================
+     SAKIT
+  ========================= */
+
+  if (jenis === 'SAKIT') {
+
+    const tanggalElement =
+      document.getElementById(
+        'sakitTanggal'
+      );
+
+
+    const keteranganElement =
+      document.getElementById(
+        'sakitKeterangan'
+      );
+
+
+    const fileInput =
+      document.getElementById(
+        'sakitDokumen'
+      );
+
+
+    const tanggal =
+      tanggalElement
+        ? tanggalElement.value
+        : '';
+
+
+    const keterangan =
+      keteranganElement
+        ? keteranganElement.value.trim()
+        : '';
+
+
+    if (!tanggal) {
+
+      throw new Error(
+        'Tanggal sakit wajib diisi.'
+      );
+
+    }
+
+
+    if (!keterangan) {
+
+      throw new Error(
+        'Keterangan sakit wajib diisi.'
+      );
+
+    }
+
+
+    if (
+      !fileInput ||
+      !fileInput.files ||
+      !fileInput.files.length
+    ) {
+
+      throw new Error(
+        'Surat dokter wajib diupload.'
+      );
+
+    }
+
+
+    const file =
+      fileInput.files[0];
+
+
+    const allowedTypes = [
+
+      'application/pdf',
+
+      'image/jpeg',
+
+      'image/png'
+
+    ];
+
+
+    if (!allowedTypes.includes(file.type)) {
+
+      throw new Error(
+        'Surat dokter harus PDF, JPG, JPEG, atau PNG.'
+      );
+
+    }
+
+
+    if (
+      file.size >
+      5 * 1024 * 1024
+    ) {
+
+      throw new Error(
+        'Ukuran surat dokter maksimal 5 MB.'
+      );
+
+    }
+
+
+    return {
+
+      tanggal:
+        tanggal,
+
+      keterangan:
+        keterangan,
+
+      file:
+        file
+
+    };
+
+  }
+
+
+  /* =========================
+     HADIR
+  ========================= */
+
+  if (jenis === 'HADIR') {
+
+    return {};
+
+  }
+
+
+  return {};
+
+}
+
+
+/* =====================================================
+   SUBMIT ABSENSI
+===================================================== */
+
+function submitAttendance(aksi) {
+
+  if (!employeeToken) {
+
+    showStatus(
+      'attendanceStatus',
+      'Sesi login tidak ditemukan. Silakan login kembali.',
+      'error'
+    );
+
+    return;
+  }
+
+
+  const jenisElement =
+    document.getElementById(
+      'jenisKehadiran'
+    );
+
+
+  const jenis =
+    jenisElement
+      ? jenisElement.value
+      : '';
+
+
+  let detail;
+
+
+  try {
+
+    detail =
+      ambilDetailAbsensi();
+
+  }
+
+  catch (error) {
+
+    showStatus(
+      'attendanceStatus',
+      error.message ||
+      'Data absensi belum lengkap.',
+      'error'
+    );
+
+    return;
+
+  }
+
+
+  /* =====================================================
+     CUTI / IZIN / SAKIT
+  ===================================================== */
+
+  if (
+    jenis === 'CUTI' ||
+    jenis === 'IZIN' ||
+    jenis === 'SAKIT'
+  ) {
+
+    if (jenis === 'SAKIT') {
+
+      prosesStatusSakit(
+        jenis,
+        detail
+      );
+
+    }
+
+    else {
+
+      prosesStatusKhusus(
+        jenis,
+        detail
+      );
+
+    }
+
+    return;
+
+  }
+
+
+  /* =====================================================
+     HADIR / DINAS LUAR
+  ===================================================== */
+
+  if (
+    aksi !== 'MASUK' &&
+    aksi !== 'PULANG'
+  ) {
+
+    showStatus(
+      'attendanceStatus',
+      'Aksi absensi tidak valid.',
+      'error'
+    );
+
+    return;
+
+  }
+
+
+  showStatus(
+    'attendanceStatus',
+    'Mengambil lokasi GPS...',
+    'info'
+  );
+
+
+  if (!navigator.geolocation) {
+
+    showStatus(
+      'attendanceStatus',
+      'GPS tidak tersedia pada perangkat ini.',
+      'error'
+    );
+
+    return;
+
+  }
+
+
+  console.log(
+    'GPS DIMULAI'
+  );
+
+
+  console.log(
+    'geolocation:',
+    navigator.geolocation
+  );
+
+
+  navigator.geolocation.getCurrentPosition(
+
+    function(position) {
+
+      const latitude =
+        position.coords.latitude;
+
+
+      const longitude =
+        position.coords.longitude;
+
+
+      const accuracy =
+        position.coords.accuracy;
+
+
+      showStatus(
+        'attendanceStatus',
+        'GPS berhasil. Akurasi sekitar ' +
+        Math.round(accuracy) +
+        ' meter. Mengirim absensi...',
+        'info'
+      );
+
+
+      kirimAbsensi(
+        jenis,
+        aksi,
+        latitude,
+        longitude,
+        detail
+      );
+
+    },
+
+
+    function(error) {
+
+      let pesan = '';
+
+
+      if (error.code === 1) {
+
+        pesan =
+          'GPS ditolak browser. ' +
+          'Silakan izinkan akses Lokasi pada browser.';
+
+      }
+
+
+      else if (error.code === 2) {
+
+        pesan =
+          'Lokasi GPS tidak tersedia. ' +
+          'Pastikan layanan lokasi perangkat aktif.';
+
+      }
+
+
+      else if (error.code === 3) {
+
+        pesan =
+          'GPS timeout. ' +
+          'Lokasi tidak berhasil diperoleh dalam 30 detik.';
+
+      }
+
+
+      else {
+
+        pesan =
+          'GPS gagal. Kode: ' +
+          error.code +
+          '. ' +
+          (
+            error.message || ''
+          );
+
+      }
+
+
+      showStatus(
+        'attendanceStatus',
+        pesan,
+        'error'
+      );
+
+
+      console.error(
+        'GPS ERROR:',
+        error.code,
+        error.message
+      );
+
+    },
+
+
+    {
+
+      enableHighAccuracy:
+        true,
+
+      timeout:
+        30000,
+
+      maximumAge:
+        0
+
+    }
+
+  );
+
+}
+
+
+/* =====================================================
+   STATUS KHUSUS
+===================================================== */
+
+function prosesStatusKhusus(
+  jenis,
+  detail
+) {
+
+  showStatus(
+    'attendanceStatus',
+    'Menyimpan ' + jenis + '...',
+    'info'
+  );
+
+
+  kirimAbsensi(
+    jenis,
+    null,
+    null,
+    null,
+    detail
+  );
+
+}
+
+
+/* =====================================================
+   STATUS SAKIT
+===================================================== */
+
+function prosesStatusSakit(
+  jenis,
+  detail
+) {
+
+  const fileInput =
+    document.getElementById(
+      'sakitDokumen'
+    );
+
+
+  if (
+    !fileInput ||
+    !fileInput.files ||
+    fileInput.files.length === 0
+  ) {
+
+    const detailKirim = {
+
+      tanggal:
+        detail.tanggal || '',
+
+      keterangan:
+        detail.keterangan || '',
+
+      dokumen:
+        ''
+
+    };
+
+
+    showStatus(
+      'attendanceStatus',
+      'Menyimpan SAKIT...',
+      'info'
+    );
+
+
+    kirimAbsensi(
+      'SAKIT',
+      null,
+      null,
+      null,
+      detailKirim
+    );
+
+
+    return;
+
+  }
+
+
+  const file =
+    fileInput.files[0];
+
+
+  if (
+    file.size >
+    2 * 1024 * 1024
+  ) {
+
+    showStatus(
+      'attendanceStatus',
+      'Ukuran surat dokter maksimal 2 MB.',
+      'error'
+    );
+
+    return;
+
+  }
+
+
+  showStatus(
+    'attendanceStatus',
+    'Mengupload surat dokter...',
+    'info'
+  );
+
+
+  const reader =
+    new FileReader();
+
+
+  reader.onload =
+    function(e) {
+
+      const dataUrl =
+        e.target.result;
+
+
+      if (!dataUrl) {
+
+        showStatus(
+          'attendanceStatus',
+          'File surat dokter tidak dapat dibaca.',
+          'error'
+        );
+
+        return;
+
+      }
+
+
+      google.script.run
+
+        .withSuccessHandler(
+          function(result) {
+
+            if (
+              !result ||
+              result.success !== true
+            ) {
+
+              showStatus(
+                'attendanceStatus',
+                result &&
+                result.message
+                  ? result.message
+                  : 'Upload surat dokter gagal.',
+                'error'
+              );
+
+              return;
+
+            }
+
+
+            const detailKirim = {
+
+              tanggal:
+                detail.tanggal || '',
+
+              keterangan:
+                detail.keterangan || '',
+
+              dokumen:
+                result.fileId || ''
+
+            };
+
+
+            showStatus(
+              'attendanceStatus',
+              'Menyimpan SAKIT...',
+              'info'
+            );
+
+
+            kirimAbsensi(
+              'SAKIT',
+              null,
+              null,
+              null,
+              detailKirim
+            );
+
+          }
+        )
+
+
+        .withFailureHandler(
+          function(error) {
+
+            showStatus(
+              'attendanceStatus',
+              'Upload gagal: ' +
+              (
+                error &&
+                error.message
+                  ? error.message
+                  : 'Terjadi kesalahan server.'
+              ),
+              'error'
+            );
+
+          }
+        )
+
+
+        .simpanDokumenSakit(
+          file.name,
+          file.type,
+          dataUrl,
+          employeeToken
+        );
+
+    };
+
+
+  reader.onerror =
+    function() {
+
+      showStatus(
+        'attendanceStatus',
+        'File surat dokter tidak dapat dibaca.',
+        'error'
+      );
+
+    };
+
+
+  reader.readAsDataURL(file);
+
+}
+
+
+/* =====================================================
+   KIRIM ABSENSI
+===================================================== */
+
+function kirimAbsensi(
+  jenis,
+  aksi,
+  latitude,
+  longitude,
+  detail
+) {
+
+  const device =
+    navigator.userAgent || '';
+
+
+  showStatus(
+    'attendanceStatus',
+    'Mengirim absensi ke server...',
+    'info'
+  );
+
+
+  google.script.run
+
+    .withSuccessHandler(
+      function(result) {
+
+        console.log(
+          'HASIL submitAttendance:',
+          result
+        );
+
+
+        if (!result) {
+
+          showStatus(
+            'attendanceStatus',
+            'Server tidak mengembalikan hasil.',
+            'error'
+          );
+
+          return;
+
+        }
+
+
+        if (result.success) {
+
+          showStatus(
+            'attendanceStatus',
+            result.message ||
+            'Absensi berhasil.',
+            'success'
+          );
+
+
+          /* =================================================
+             POPUP ABSEN BERHASIL
+          ================================================= */
+
+          if (
+            (
+              jenis === 'HADIR' ||
+              jenis === 'DINAS LUAR'
+            ) &&
+            (
+              aksi === 'MASUK' ||
+              aksi === 'PULANG'
+            )
+          ) {
+
+            tampilkanNotifikasiAbsen(
+              aksi
+            );
+
+          }
+
+
+          /* =================================================
+             REFRESH DASHBOARD
+          ================================================= */
+
+          setTimeout(
+            function() {
+
+              loadEmployeeDashboard();
+
+            },
+            500
+          );
+
+
+          return;
+
+        }
+
+
+        showStatus(
+          'attendanceStatus',
+          'ABSENSI DITOLAK: ' +
+          (
+            result.message ||
+            'Alasan tidak diketahui.'
+          ),
+          'error'
+        );
+
+      }
+    )
+
+
+    .withFailureHandler(
+      function(error) {
+
+        console.error(
+          'SUBMIT ATTENDANCE ERROR:',
+          error
+        );
+
+
+        showStatus(
+          'attendanceStatus',
+          'SUBMIT ERROR: ' +
+          (
+            error &&
+            error.message
+              ? error.message
+              : String(error)
+          ),
+          'error'
+        );
+
+      }
+    )
+
+
+    .submitAttendance(
+      employeeToken,
+      jenis,
+      aksi,
+      latitude,
+      longitude,
+      device,
+      detail || {}
+    );
+
+}
+
+
+/* =====================================================
+   POPUP ABSEN BERHASIL
+===================================================== */
+
+function tampilkanNotifikasiAbsen(
+  jenis
+) {
+
+  const popup =
+    document.getElementById(
+      'absenSuccessPopup'
+    );
+
+
+  const jenisElement =
+    document.getElementById(
+      'absenSuccessJenis'
+    );
+
+
+  const jamElement =
+    document.getElementById(
+      'absenSuccessJam'
+    );
+
+
+  if (!popup) {
+
+    return;
+
+  }
+
+
+  const sekarang =
+    new Date();
+
+
+  const jam =
+    sekarang.toLocaleTimeString(
+      'id-ID',
+      {
+        hour:
+          '2-digit',
+
+        minute:
+          '2-digit',
+
+        second:
+          '2-digit'
+      }
+    );
+
+
+  if (jenisElement) {
+
+    jenisElement.textContent =
+      jenis === 'PULANG'
+        ? 'PULANG'
+        : 'MASUK';
+
+  }
+
+
+  if (jamElement) {
+
+    jamElement.textContent =
+      jam;
+
+  }
+
+
+  popup.classList.add(
+    'show'
+  );
+
+
+  setTimeout(
+    function() {
+
+      popup.classList.remove(
+        'show'
+      );
+
+    },
+    3000
+  );
+
+}
+
+
+/* =====================================================
+   LOGOUT
+===================================================== */
+
+function logoutEmployee() {
+
+  if (!employeeToken) {
+
+    kembaliLogin();
+
+    return;
+
+  }
+
+
+  google.script.run
+
+    .withSuccessHandler(
+      function() {
+
+        sessionStorage.removeItem(
+          'employeeToken'
+        );
+
+
+        employeeToken =
+          null;
+
+
+        employeeData =
+          null;
+
+
+        kembaliLogin();
+
+      }
+    )
+
+
+    .withFailureHandler(
+      function() {
+
+        sessionStorage.removeItem(
+          'employeeToken'
+        );
+
+
+        employeeToken =
+          null;
+
+
+        employeeData =
+          null;
+
+
+        kembaliLogin();
+
+      }
+    )
+
+
+    .logoutEmployee(
+      employeeToken
+    );
+
+}
+
+
+/* =====================================================
+   KEMBALI LOGIN
+===================================================== */
+
+function kembaliLogin() {
+
+  const dashboardPage =
+    document.getElementById(
+      'dashboardPage'
+    );
+
+
+  const loginPage =
+    document.getElementById(
+      'loginPage'
+    );
+
+
+  if (dashboardPage) {
+
+    dashboardPage.classList.add(
+      'hidden'
+    );
+
+  }
+
+
+  if (loginPage) {
+
+    loginPage.classList.remove(
+      'hidden'
+    );
+
+  }
+
+
+  const pin =
+    document.getElementById(
+      'employeePin'
+    );
+
+
+  if (pin) {
+
+    pin.value =
+      '';
+
+  }
+
+
+  const loginStatus =
+    document.getElementById(
+      'loginStatus'
+    );
+
+
+  if (loginStatus) {
+
+    loginStatus.className =
+      'message';
+
+    loginStatus.textContent =
+      '';
+
+  }
+
+
+  const attendanceStatus =
+    document.getElementById(
+      'attendanceStatus'
+    );
+
+
+  if (attendanceStatus) {
+
+    attendanceStatus.className =
+      'message';
+
+    attendanceStatus.textContent =
+      '';
+
+  }
+
+}
+
+
+/* =====================================================
+   STATUS
+===================================================== */
+
+function showStatus(
+  elementId,
+  message,
+  type
+) {
+
+  const element =
+    document.getElementById(
+      elementId
+    );
+
+
+  if (!element) {
+
+    return;
+
+  }
+
+
+  element.textContent =
+    message;
+
+
+  element.className =
+    'message ' +
+    (
+      type || ''
+    );
+
+}
+
+
+/* =====================================================
+   JAM DIGITAL
+===================================================== */
+
+function updateClock() {
+
+  const now =
+    new Date();
+
+
+  const jam =
+    String(
+      now.getHours()
+    ).padStart(
+      2,
+      '0'
+    );
+
+
+  const menit =
+    String(
+      now.getMinutes()
+    ).padStart(
+      2,
+      '0'
+    );
+
+
+  const detik =
+    String(
+      now.getSeconds()
+    ).padStart(
+      2,
+      '0'
+    );
+
+
+  const clock =
+    document.getElementById(
+      'digitalClock'
+    );
+
+
+  if (clock) {
+
+    clock.textContent =
+      jam + ':' +
+      menit + ':' +
+      detik;
+
+  }
+
+
+  const hari = [
+
+    'Minggu',
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu'
+
+  ];
+
+
+  const bulan = [
+
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember'
+
+  ];
+
+
+  const dateElement =
+    document.getElementById(
+      'todayDate'
+    );
+
+
+  if (dateElement) {
+
+    dateElement.textContent =
+
+      hari[now.getDay()] +
+      ', ' +
+      now.getDate() +
+      ' ' +
+      bulan[now.getMonth()] +
+      ' ' +
+      now.getFullYear();
+
+  }
+
+}
+
+
+/* =====================================================
+   PIN ANGKA SAJA
+===================================================== */
+
+function initPinInput() {
+
+  const pin =
+    document.getElementById(
+      'employeePin'
+    );
+
+
+  if (!pin) {
+    return;
+  }
+
+
+  pin.addEventListener(
+    'input',
+    function() {
+
+      this.value =
+        this.value.replace(
+          /\D/g,
+          ''
+        );
+
+    }
+  );
+
+}
+
+
+/* =====================================================
+   INIT
+===================================================== */
+
+window.addEventListener(
+  'load',
+  function() {
+
+    updateClock();
+
+
+    setInterval(
+      updateClock,
+      1000
+    );
+
+
+    initPinInput();
+
+
+    checkSession();
+
+  }
+);
+
+
+</script>
+
+</body>
+
+</html>
