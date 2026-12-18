@@ -1,0 +1,5005 @@
+const CONFIG = {
+  SHEET_KARYAWAN: 'Karyawan',
+  SHEET_ABSENSI: 'Absensi',
+  SHEET_ADMIN: 'Admin'
+};
+
+function doGet(e) {
+  e = e || {};
+
+  const mode = e.parameter && e.parameter.mode
+    ? e.parameter.mode
+    : '';
+
+  if (mode === 'admin') {
+    return HtmlService
+    .createHtmlOutputFromFile('Admin')
+    .setTitle('Admin - Absensi Online')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+  if (mode === 'face-register') {
+    return HtmlService
+      .createTemplateFromFile('FaceRegister')
+      .evaluate()
+      .setTitle('Pendaftaran Wajah')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+
+  return HtmlService
+    .createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle('Absensi Online')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/* =====================================================
+   DASHBOARD ADMIN & KARYAWAN
+   TAMBAHAN - JANGAN HAPUS KODE LAMA
+===================================================== */
+
+
+/* =====================================================
+   HELPER TANGGAL
+===================================================== */
+
+function dashboardDateKey_(value) {
+
+  if (value instanceof Date && !isNaN(value.getTime())) {
+
+    return Utilities.formatDate(
+      value,
+      Session.getScriptTimeZone(),
+      'yyyy-MM-dd'
+    );
+
+  }
+
+  if (value === null || value === undefined) {
+    return '';
+  }
+
+  const text = String(value).trim();
+
+  if (!text) {
+    return '';
+  }
+
+  // Format yyyy-MM-dd
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return text;
+  }
+
+  // Coba baca sebagai tanggal
+  const date = new Date(text);
+
+  if (!isNaN(date.getTime())) {
+
+    return Utilities.formatDate(
+      date,
+      Session.getScriptTimeZone(),
+      'yyyy-MM-dd'
+    );
+
+  }
+
+  return text;
+}
+
+
+/* =====================================================
+   FORMAT JAM
+===================================================== */
+
+function dashboardFormatTime_(value) {
+
+  if (value === null || value === undefined) {
+    return '';
+  }
+
+  if (value instanceof Date && !isNaN(value.getTime())) {
+
+    return Utilities.formatDate(
+      value,
+      Session.getScriptTimeZone(),
+      'HH:mm'
+    );
+
+  }
+
+  const text = String(value).trim();
+
+  if (!text) {
+    return '';
+  }
+
+  // Jika sudah HH:mm
+  if (/^\d{1,2}:\d{2}/.test(text)) {
+
+    return text.substring(0, 5);
+
+  }
+
+  return text;
+}
+
+
+/* =====================================================
+   DASHBOARD ADMIN
+===================================================== */
+
+function getAdminDashboard(adminToken) {
+
+  requireAdmin_(adminToken);
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheetKaryawan =
+    ss.getSheetByName(CONFIG.SHEET_KARYAWAN);
+
+  const sheetAbsensi =
+    ss.getSheetByName(CONFIG.SHEET_ABSENSI);
+
+  if (!sheetKaryawan) {
+    throw new Error('Sheet Karyawan tidak ditemukan.');
+  }
+
+  if (!sheetAbsensi) {
+    throw new Error('Sheet Absensi tidak ditemukan.');
+  }
+
+
+  /* ================================
+     DATA KARYAWAN
+  ================================= */
+
+  const employeeValues =
+    sheetKaryawan.getDataRange().getValues();
+
+  let totalKaryawan = 0;
+  let karyawanAktif = 0;
+
+  if (employeeValues.length > 1) {
+
+    const headers =
+      employeeValues[0].map(function(h) {
+        return String(h).trim();
+      });
+
+    const idCol =
+      headers.indexOf('ID');
+
+    const statusCol =
+      headers.indexOf('Status');
+
+    for (let i = 1; i < employeeValues.length; i++) {
+
+      const row =
+        employeeValues[i];
+
+      const id =
+        idCol >= 0
+          ? String(row[idCol] || '').trim()
+          : '';
+
+      if (!id) {
+        continue;
+      }
+
+      totalKaryawan++;
+
+      const status =
+        statusCol >= 0
+          ? String(row[statusCol] || '').trim().toUpperCase()
+          : '';
+
+      if (status === 'AKTIF') {
+        karyawanAktif++;
+      }
+
+    }
+
+  }
+
+
+  /* ================================
+     DATA ABSENSI HARI INI
+  ================================= */
+
+  const today =
+    Utilities.formatDate(
+      new Date(),
+      Session.getScriptTimeZone(),
+      'yyyy-MM-dd'
+    );
+
+  const values =
+    sheetAbsensi.getDataRange().getValues();
+
+  const headers =
+    values.length
+      ? values[0].map(function(h) {
+          return String(h).trim();
+        })
+      : [];
+
+  const col = {};
+
+  headers.forEach(function(header, index) {
+    col[header] = index;
+  });
+
+
+  let hadir = 0;
+  let terlambat = 0;
+  let cuti = 0;
+  let izin = 0;
+  let sakit = 0;
+  let dinasLuar = 0;
+
+  const employeeTodayMap = {};
+
+
+  if (values.length > 1) {
+
+    for (let i = 1; i < values.length; i++) {
+
+      const row =
+        values[i];
+
+      const tanggal =
+        col['Tanggal'] !== undefined
+          ? dashboardDateKey_(row[col['Tanggal']])
+          : '';
+
+      if (tanggal !== today) {
+        continue;
+      }
+
+
+      const id =
+        col['ID Karyawan'] !== undefined
+          ? String(row[col['ID Karyawan']] || '').trim()
+          : '';
+
+      if (!id) {
+        continue;
+      }
+
+
+      const jenis =
+        col['Jenis Kehadiran'] !== undefined
+          ? String(row[col['Jenis Kehadiran']] || '')
+              .trim()
+              .toUpperCase()
+          : '';
+
+
+      const status =
+        col['Status'] !== undefined
+          ? String(row[col['Status']] || '')
+              .trim()
+              .toUpperCase()
+          : '';
+
+
+      const jamMasuk =
+        col['Jam Masuk'] !== undefined
+          ? dashboardFormatTime_(row[col['Jam Masuk']])
+          : '';
+
+
+      const jamPulang =
+        col['Jam Pulang'] !== undefined
+          ? dashboardFormatTime_(row[col['Jam Pulang']])
+          : '';
+
+
+      const terlambatMenit =
+        col['Terlambat (Menit)'] !== undefined
+          ? Number(row[col['Terlambat (Menit)']] || 0)
+          : 0;
+
+
+      const nama =
+        col['Nama'] !== undefined
+          ? String(row[col['Nama']] || '')
+          : '';
+
+
+      const jabatan =
+        col['Jabatan'] !== undefined
+          ? String(row[col['Jabatan']] || '')
+          : '';
+
+
+      const departemen =
+        col['Departemen'] !== undefined
+          ? String(row[col['Departemen']] || '')
+          : '';
+
+
+      /* ==============================
+         HITUNG STATUS
+      ============================== */
+
+      if (jenis === 'HADIR') {
+
+        hadir++;
+
+        if (
+          status.indexOf('TERLAMBAT') >= 0 ||
+          terlambatMenit > 0
+        ) {
+          terlambat++;
+        }
+
+      }
+
+      else if (jenis === 'DINAS LUAR') {
+
+        dinasLuar++;
+
+      }
+
+      else if (jenis === 'CUTI') {
+
+        cuti++;
+
+      }
+
+      else if (jenis === 'IZIN') {
+
+        izin++;
+
+      }
+
+      else if (jenis === 'SAKIT') {
+
+        sakit++;
+
+      }
+
+
+      /* ==============================
+         DATA PER KARYAWAN
+      ============================== */
+
+      if (!employeeTodayMap[id]) {
+
+        employeeTodayMap[id] = {
+
+          id: id,
+          nama: nama,
+          jabatan: jabatan,
+          departemen: departemen,
+
+          jamMasuk: jamMasuk,
+          jamPulang: jamPulang,
+
+          status: status,
+          jenis: jenis,
+
+          terlambat:
+            terlambatMenit || 0
+
+        };
+
+      } else {
+
+        const item =
+          employeeTodayMap[id];
+
+        if (jamMasuk) {
+          item.jamMasuk = jamMasuk;
+        }
+
+        if (jamPulang) {
+          item.jamPulang = jamPulang;
+        }
+
+        if (status) {
+          item.status = status;
+        }
+
+        if (jenis) {
+          item.jenis = jenis;
+        }
+
+        if (terlambatMenit > 0) {
+          item.terlambat = terlambatMenit;
+        }
+
+      }
+
+    }
+
+  }
+
+
+  return {
+
+    success: true,
+
+    tanggal: today,
+
+    totalKaryawan: totalKaryawan,
+
+    karyawanAktif: karyawanAktif,
+
+    hadir: hadir,
+
+    terlambat: terlambat,
+
+    cuti: cuti,
+
+    izin: izin,
+
+    sakit: sakit,
+
+    dinasLuar: dinasLuar,
+
+    employeeToday:
+      Object.keys(employeeTodayMap).map(function(id) {
+        return employeeTodayMap[id];
+      })
+
+  };
+
+}
+
+
+/* =====================================================
+   DASHBOARD KARYAWAN
+===================================================== */
+
+function getEmployeeDashboard(employeeToken) {
+
+  if (!employeeToken) {
+    return {
+      success: false,
+      message: 'Token karyawan tidak ditemukan.'
+    };
+  }
+
+  // ==========================================
+  // AMBIL SESSION KARYAWAN
+  // ==========================================
+
+  const cache =
+    CacheService.getScriptCache();
+
+  const sessionData =
+    cache.get('EMP_' + employeeToken);
+
+  if (!sessionData) {
+    return {
+      success: false,
+      message: 'Sesi karyawan sudah berakhir. Silakan login kembali.'
+    };
+  }
+
+  let session;
+
+  try {
+    session = JSON.parse(sessionData);
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Sesi karyawan tidak valid.'
+    };
+  }
+
+  const employeeId =
+    String(session.id || '').trim();
+
+  if (!employeeId) {
+    return {
+      success: false,
+      message: 'ID karyawan tidak ditemukan.'
+    };
+  }
+
+
+  // ==========================================
+  // DATA KARYAWAN
+  // ==========================================
+
+  const employee =
+    getEmployeeById_(employeeId);
+
+  if (!employee) {
+    return {
+      success: false,
+      message:
+        'Data karyawan tidak ditemukan: ' +
+        employeeId
+    };
+  }
+
+
+  // ==========================================
+  // SHEET ABSENSI
+  // ==========================================
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet =
+    ss.getSheetByName('Absensi');
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Absensi tidak ditemukan.'
+    };
+  }
+
+
+  // ==========================================
+  // TANGGAL HARI INI
+  // ==========================================
+
+  const timezone =
+    ss.getSpreadsheetTimeZone() ||
+    Session.getScriptTimeZone() ||
+    'Asia/Jakarta';
+
+  const today =
+    Utilities.formatDate(
+      new Date(),
+      timezone,
+      'yyyy-MM-dd'
+    );
+
+
+  // ==========================================
+  // DATA DEFAULT
+  // ==========================================
+
+  const todayData = {
+
+    hadir: false,
+
+    terlambat: false,
+
+    cuti: false,
+
+    izin: false,
+
+    sakit: false,
+
+    dinasLuar: false,
+
+    jamMasuk: '',
+
+    jamPulang: '',
+
+    status: '',
+
+    jenis: ''
+
+  };
+
+
+  const summary = {
+
+    hadir: 0,
+
+    terlambat: 0,
+
+    dinasLuar: 0,
+
+    cuti: 0,
+
+    izin: 0,
+
+    sakit: 0
+
+  };
+
+
+  // ==========================================
+  // BACA DATA ABSENSI
+  // ==========================================
+
+  const lastRow =
+    sheet.getLastRow();
+
+  if (lastRow >= 2) {
+
+    const lastColumn =
+      Math.max(
+        sheet.getLastColumn(),
+        22
+      );
+
+    const values =
+      sheet
+        .getRange(
+          2,
+          1,
+          lastRow - 1,
+          lastColumn
+        )
+        .getValues();
+
+
+    values.forEach(function(row) {
+
+      // C = ID Karyawan
+      const rowId =
+        String(
+          row[2] || ''
+        ).trim();
+
+      // B = Tanggal
+      let rowTanggal = '';
+
+      if (row[1] instanceof Date) {
+
+        rowTanggal =
+          Utilities.formatDate(
+            row[1],
+            timezone,
+            'yyyy-MM-dd'
+          );
+
+      } else {
+
+        rowTanggal =
+          String(
+            row[1] || ''
+          ).trim();
+
+      }
+
+
+      // HANYA DATA KARYAWAN YANG LOGIN
+      if (rowId !== employeeId) {
+        return;
+      }
+
+
+      // I = Status
+      const status =
+        String(
+          row[8] || ''
+        )
+        .trim()
+        .toUpperCase();
+
+
+      // J = Jenis Kehadiran
+      const jenis =
+        String(
+          row[9] || ''
+        )
+        .trim()
+        .toUpperCase();
+
+
+      // K = Terlambat
+      const terlambat =
+        Number(
+          row[10] || 0
+        );
+
+
+      // G = JAM MASUK
+      const jamMasuk =
+        formatDashboardTime_(
+          row[6]
+        );
+
+
+      // H = JAM PULANG
+      const jamPulang =
+        formatDashboardTime_(
+          row[7]
+        );
+
+
+      // ========================================
+      // REKAP
+      // ========================================
+
+      if (jenis === 'HADIR') {
+
+        summary.hadir++;
+
+        if (
+          terlambat > 0 ||
+          status.indexOf('TERLAMBAT') >= 0
+        ) {
+          summary.terlambat++;
+        }
+
+      }
+
+      else if (
+        jenis === 'DINAS LUAR'
+      ) {
+
+        summary.dinasLuar++;
+
+      }
+
+      else if (
+        jenis === 'CUTI'
+      ) {
+
+        summary.cuti++;
+
+      }
+
+      else if (
+        jenis === 'IZIN'
+      ) {
+
+        summary.izin++;
+
+      }
+
+      else if (
+        jenis === 'SAKIT'
+      ) {
+
+        summary.sakit++;
+
+      }
+
+
+      // ========================================
+      // HANYA DATA HARI INI
+      // ========================================
+
+      if (rowTanggal !== today) {
+        return;
+      }
+
+
+      // Jenis
+      if (jenis) {
+
+        todayData.jenis =
+          jenis;
+
+      }
+
+
+      // Status
+      if (status) {
+
+        todayData.status =
+          status;
+
+      }
+
+
+      // Jam masuk
+      if (jamMasuk) {
+
+        todayData.jamMasuk =
+          jamMasuk;
+
+      }
+
+
+      // Jam pulang
+      if (jamPulang) {
+
+        todayData.jamPulang =
+          jamPulang;
+
+      }
+
+
+      // Jenis kehadiran
+      if (jenis === 'HADIR') {
+
+        todayData.hadir =
+          true;
+
+      }
+
+      if (
+        jenis === 'DINAS LUAR'
+      ) {
+
+        todayData.dinasLuar =
+          true;
+
+      }
+
+      if (jenis === 'CUTI') {
+
+        todayData.cuti =
+          true;
+
+      }
+
+      if (jenis === 'IZIN') {
+
+        todayData.izin =
+          true;
+
+      }
+
+      if (jenis === 'SAKIT') {
+
+        todayData.sakit =
+          true;
+
+      }
+
+
+      // Terlambat
+      if (
+        terlambat > 0 ||
+        status.indexOf('TERLAMBAT') >= 0
+      ) {
+
+        todayData.terlambat =
+          true;
+
+      }
+
+    });
+
+  }
+
+
+  // ==========================================
+  // HASIL UNTUK INDEX.HTML
+  // ==========================================
+
+  return {
+
+    success: true,
+
+    tanggal: today,
+
+    employee: {
+
+      id: employee.id,
+
+      nama: employee.nama,
+
+      jabatan: employee.jabatan,
+
+      departemen: employee.departemen
+
+    },
+
+    today: todayData,
+
+    summary: summary
+
+  };
+
+}
+
+
+function formatDashboardTime_(value) {
+
+  if (
+    value === null ||
+    value === undefined ||
+    value === ''
+  ) {
+    return '';
+  }
+
+  // Jika Google Sheets menyimpan sebagai Date
+  if (value instanceof Date) {
+
+    if (isNaN(value.getTime())) {
+      return '';
+    }
+
+    return Utilities.formatDate(
+      value,
+      Session.getScriptTimeZone(),
+      'HH:mm:ss'
+    );
+  }
+
+  const text = String(value).trim();
+
+  if (!text) {
+    return '';
+  }
+
+  // Format 1:19:23 atau 01:19:23
+  const match = text.match(
+    /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/
+  );
+
+  if (match) {
+
+    const h = String(match[1]).padStart(2, '0');
+    const m = String(match[2]).padStart(2, '0');
+    const s = match[3]
+      ? String(match[3]).padStart(2, '0')
+      : '00';
+
+    return h + ':' + m + ':' + s;
+  }
+
+  return text;
+}
+
+
+function dashboardDateKey_(value) {
+
+  if (
+    value === null ||
+    value === undefined ||
+    value === ''
+  ) {
+    return '';
+  }
+
+  // Jika tanggal berupa Date
+  if (value instanceof Date) {
+
+    if (isNaN(value.getTime())) {
+      return '';
+    }
+
+    return Utilities.formatDate(
+      value,
+      Session.getScriptTimeZone(),
+      'yyyy-MM-dd'
+    );
+  }
+
+  const text = String(value).trim();
+
+  // Sudah yyyy-MM-dd
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return text;
+  }
+
+  // Coba konversi tanggal
+  const date = new Date(text);
+
+  if (!isNaN(date.getTime())) {
+
+    return Utilities.formatDate(
+      date,
+      Session.getScriptTimeZone(),
+      'yyyy-MM-dd'
+    );
+  }
+
+  return text;
+}
+
+function uploadEmployeePhoto(employeeToken, dataUrl, originalFileName) {
+
+  if (!employeeToken) {
+    return {
+      success: false,
+      message: 'Sesi karyawan tidak ditemukan.'
+    };
+  }
+
+  const cache = CacheService.getScriptCache();
+
+  const sessionData =
+    cache.get('EMP_' + employeeToken);
+
+  if (!sessionData) {
+    return {
+      success: false,
+      message: 'Sesi karyawan sudah berakhir. Silakan login kembali.'
+    };
+  }
+
+  const session =
+    JSON.parse(sessionData);
+
+  const employeeId =
+    String(session.id || '').trim();
+
+  if (!employeeId) {
+    return {
+      success: false,
+      message: 'ID karyawan tidak ditemukan.'
+    };
+  }
+
+
+  /* =========================================
+     VALIDASI DATA FOTO
+  ========================================= */
+
+  const text =
+    String(dataUrl || '');
+
+  const match =
+    text.match(
+      /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/
+    );
+
+  if (!match) {
+    return {
+      success: false,
+      message: 'Format foto tidak valid.'
+    };
+  }
+
+
+  const mimeType =
+    match[1];
+
+  const base64 =
+    match[2];
+
+
+  let bytes;
+
+  try {
+
+    bytes =
+      Utilities.base64Decode(base64);
+
+  } catch (error) {
+
+    return {
+      success: false,
+      message: 'Data foto tidak dapat diproses.'
+    };
+
+  }
+
+
+  /* =========================================
+     FOLDER FOTO
+  ========================================= */
+
+  const folder =
+    getEmployeePhotoFolder_();
+
+
+  const extension =
+    mimeType === 'image/png'
+      ? 'png'
+      : mimeType === 'image/webp'
+        ? 'webp'
+        : 'jpg';
+
+
+  const fileName =
+    'FOTO_' +
+    employeeId +
+    '_' +
+    new Date().getTime() +
+    '.' +
+    extension;
+
+
+  const blob =
+    Utilities.newBlob(
+      bytes,
+      mimeType,
+      fileName
+    );
+
+
+  const file =
+    folder.createFile(blob);
+
+
+  /* =========================================
+     SIMPAN ID FILE KE SHEET KARYAWAN
+  ========================================= */
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet =
+    ss.getSheetByName('Karyawan');
+
+
+  if (!sheet) {
+    throw new Error(
+      'Sheet Karyawan tidak ditemukan.'
+    );
+  }
+
+
+  const data =
+    sheet.getDataRange().getValues();
+
+
+  if (data.length < 2) {
+    throw new Error(
+      'Data Karyawan belum tersedia.'
+    );
+  }
+
+
+  const headers =
+    data[0].map(function(h) {
+      return String(h).trim();
+    });
+
+
+  const colID =
+    headers.indexOf('ID');
+
+  let colFoto =
+    headers.indexOf('Foto');
+
+
+  if (colID === -1) {
+    throw new Error(
+      'Kolom ID pada sheet Karyawan tidak ditemukan.'
+    );
+  }
+
+
+  /* Jika kolom Foto belum ada,
+     otomatis dibuat */
+
+  if (colFoto === -1) {
+
+    colFoto =
+      headers.length;
+
+    sheet
+      .getRange(1, colFoto + 1)
+      .setValue('Foto');
+
+  }
+
+
+  let rowNumber = -1;
+
+
+  for (
+    let i = 1;
+    i < data.length;
+    i++
+  ) {
+
+    const rowId =
+      String(
+        data[i][colID] || ''
+      ).trim();
+
+
+    if (rowId === employeeId) {
+
+      rowNumber =
+        i + 1;
+
+      break;
+
+    }
+
+  }
+
+
+  if (rowNumber === -1) {
+
+    throw new Error(
+      'Data karyawan tidak ditemukan: ' +
+      employeeId
+    );
+
+  }
+
+
+  /* Simpan FILE ID,
+     bukan URL publik */
+
+  sheet
+    .getRange(
+      rowNumber,
+      colFoto + 1
+    )
+    .setValue(
+      file.getId()
+    );
+
+
+  /* =========================================
+     KEMBALIKAN FOTO SEBAGAI DATA URL
+  ========================================= */
+
+  return {
+    success: true,
+    message: 'Foto berhasil disimpan.',
+    dataUrl: blobToDataUrl_(file.getBlob())
+  };
+
+}
+
+
+/* =====================================================
+   FOLDER FOTO KARYAWAN
+===================================================== */
+
+function getEmployeePhotoFolder_() {
+
+  const folderName =
+    'FOTO KARYAWAN';
+
+
+  const folders =
+    DriveApp.getFoldersByName(
+      folderName
+    );
+
+
+  if (folders.hasNext()) {
+
+    return folders.next();
+
+  }
+
+
+  return DriveApp.createFolder(
+    folderName
+  );
+
+}
+
+
+/* =====================================================
+   AMBIL FOTO KARYAWAN
+===================================================== */
+
+function getEmployeePhoto(employeeToken) {
+
+  if (!employeeToken) {
+    return {
+      success: false
+    };
+  }
+
+
+  const cache =
+    CacheService.getScriptCache();
+
+
+  const sessionData =
+    cache.get(
+      'EMP_' + employeeToken
+    );
+
+
+  if (!sessionData) {
+    return {
+      success: false,
+      message:
+        'Sesi karyawan sudah berakhir.'
+    };
+  }
+
+
+  const session =
+    JSON.parse(sessionData);
+
+
+  const employeeId =
+    String(
+      session.id || ''
+    ).trim();
+
+
+  if (!employeeId) {
+    return {
+      success: false
+    };
+  }
+
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+
+  const sheet =
+    ss.getSheetByName('Karyawan');
+
+
+  if (!sheet) {
+    return {
+      success: false
+    };
+  }
+
+
+  const data =
+    sheet.getDataRange().getValues();
+
+
+  if (data.length < 2) {
+    return {
+      success: false
+    };
+  }
+
+
+  const headers =
+    data[0].map(function(h) {
+      return String(h).trim();
+    });
+
+
+  const colID =
+    headers.indexOf('ID');
+
+  const colFoto =
+    headers.indexOf('Foto');
+
+
+  if (
+    colID === -1 ||
+    colFoto === -1
+  ) {
+
+    return {
+      success: false
+    };
+
+  }
+
+
+  let fileId = '';
+
+
+  for (
+    let i = 1;
+    i < data.length;
+    i++
+  ) {
+
+    const rowId =
+      String(
+        data[i][colID] || ''
+      ).trim();
+
+
+    if (rowId === employeeId) {
+
+      fileId =
+        String(
+          data[i][colFoto] || ''
+        ).trim();
+
+      break;
+
+    }
+
+  }
+
+
+  if (!fileId) {
+
+    return {
+      success: false,
+      message: 'Foto belum tersedia.'
+    };
+
+  }
+
+
+  try {
+
+    const file =
+      DriveApp.getFileById(
+        fileId
+      );
+
+
+    const blob =
+      file.getBlob();
+
+
+    return {
+      success: true,
+      dataUrl:
+        blobToDataUrl_(blob)
+    };
+
+  } catch (error) {
+
+    return {
+      success: false,
+      message:
+        'File foto tidak dapat dibuka.'
+    };
+
+  }
+
+}
+
+
+/* =====================================================
+   BLOB -> DATA URL
+===================================================== */
+
+function blobToDataUrl_(blob) {
+
+  const contentType =
+    blob.getContentType();
+
+
+  const bytes =
+    blob.getBytes();
+
+
+  const base64 =
+    Utilities.base64Encode(
+      bytes
+    );
+
+
+  return (
+    'data:' +
+    contentType +
+    ';base64,' +
+    base64
+  );
+
+}
+
+function loginAdmin(username, pin) {
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Admin');
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Admin tidak ditemukan.'
+    };
+  }
+
+  const data = sheet.getDataRange().getValues();
+
+  if (data.length < 2) {
+    return {
+      success: false,
+      message: 'Data admin belum tersedia.'
+    };
+  }
+
+  const headers = data[0].map(String);
+
+  const colUsername = headers.indexOf('Username');
+  const colPIN = headers.indexOf('PIN');
+  const colStatus = headers.indexOf('Status');
+
+  if (
+    colUsername === -1 ||
+    colPIN === -1 ||
+    colStatus === -1
+  ) {
+    return {
+      success: false,
+      message: 'Kolom Username, PIN, atau Status tidak ditemukan.'
+    };
+  }
+
+  const userInput = String(username || '').trim();
+  const pinInput = String(pin || '').trim();
+
+  for (let i = 1; i < data.length; i++) {
+
+    const rowUsername =
+      String(data[i][colUsername] || '').trim();
+
+    const rowPIN =
+      String(data[i][colPIN] || '').trim();
+
+    const rowStatus =
+      String(data[i][colStatus] || '')
+        .trim()
+        .toUpperCase();
+
+    if (
+      rowUsername === userInput &&
+      rowPIN === pinInput
+    ) {
+
+      if (rowStatus !== 'AKTIF') {
+        return {
+          success: false,
+          message: 'Akun admin tidak aktif.'
+        };
+      }
+
+      const token = Utilities.getUuid();
+
+      PropertiesService
+        .getScriptProperties()
+        .setProperty(
+          'ADMIN_' + token,
+          JSON.stringify({
+            username: rowUsername
+          })
+        );
+
+      return {
+        success: true,
+        token: token,
+        username: rowUsername
+      };
+    }
+  }
+
+  return {
+    success: false,
+    message: 'Username atau PIN admin salah.'
+  };
+}
+
+function checkAdminSession(token) {
+
+  if (!token) {
+    return {
+      success: false,
+      message: 'Sesi admin tidak ditemukan.'
+    };
+  }
+
+  const data =
+    PropertiesService
+      .getScriptProperties()
+      .getProperty('ADMIN_' + token);
+
+  if (!data) {
+    return {
+      success: false,
+      message: 'Sesi admin sudah berakhir.'
+    };
+  }
+
+  const admin = JSON.parse(data);
+
+  return {
+    success: true,
+    username: admin.username
+  };
+}
+
+function logoutAdmin(token) {
+
+  if (token) {
+    PropertiesService
+      .getScriptProperties()
+      .deleteProperty('ADMIN_' + token);
+  }
+
+  return {
+    success: true
+  };
+}
+
+/* =====================================================
+   TAMBAH KARYAWAN - ADMIN
+===================================================== */
+
+function addEmployee(adminToken, data) {
+
+  // ==========================================
+  // VALIDASI ADMIN
+  // ==========================================
+
+  if (!adminToken) {
+    return {
+      success: false,
+      message: 'Sesi admin tidak ditemukan.'
+    };
+  }
+
+  const adminSession =
+    PropertiesService
+      .getScriptProperties()
+      .getProperty('ADMIN_' + adminToken);
+
+  if (!adminSession) {
+    return {
+      success: false,
+      message: 'Sesi admin sudah berakhir. Silakan login kembali.'
+    };
+  }
+
+
+  // ==========================================
+  // VALIDASI DATA
+  // ==========================================
+
+  if (!data) {
+    return {
+      success: false,
+      message: 'Data karyawan tidak ditemukan.'
+    };
+  }
+
+  const id =
+    String(data.id || '').trim();
+
+  const nama =
+    String(data.nama || '').trim();
+
+  const jabatan =
+    String(data.jabatan || '').trim();
+
+  const departemen =
+    String(data.departemen || '').trim();
+
+  const noHp =
+    String(data.noHp || '').trim();
+
+  const pin =
+    String(data.pin || '').trim();
+
+
+  if (!id) {
+    return {
+      success: false,
+      message: 'ID Karyawan wajib diisi.'
+    };
+  }
+
+  if (!nama) {
+    return {
+      success: false,
+      message: 'Nama Karyawan wajib diisi.'
+    };
+  }
+
+  if (!/^\d{6}$/.test(pin)) {
+    return {
+      success: false,
+      message: 'PIN karyawan harus 6 digit.'
+    };
+  }
+
+  // ==========================================
+  // JENIS JAM KERJA & SHIFT
+  // ==========================================
+
+  const jenisJamKerja =
+    String(data.jenisJamKerja || 'REGULER')
+      .trim()
+      .toUpperCase();
+
+  let shift =
+    String(data.shift || '')
+      .trim()
+      .toUpperCase();
+
+  if (
+    jenisJamKerja !== 'REGULER' &&
+    jenisJamKerja !== 'SHIFT'
+  ) {
+
+    return {
+      success: false,
+      message: 'Jenis jam kerja tidak valid.'
+    };
+
+  }
+
+  if (jenisJamKerja === 'REGULER') {
+
+    shift = '';
+
+  }
+
+  if (jenisJamKerja === 'SHIFT') {
+
+    if (
+      shift !== 'PAGI' &&
+      shift !== 'SIANG' &&
+      shift !== 'MALAM'
+    ) {
+
+      return {
+        success: false,
+        message: 'Shift harus PAGI, SIANG, atau MALAM.'
+      };
+
+    }
+
+  }
+
+  // ==========================================
+  // SHEET KARYAWAN
+  // ==========================================
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet =
+    ss.getSheetByName(
+      CONFIG.SHEET_KARYAWAN || 'Karyawan'
+    );
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Karyawan tidak ditemukan.'
+    };
+  }
+
+
+  // ==========================================
+  // BACA HEADER
+  // ==========================================
+
+  const lastColumn =
+    sheet.getLastColumn();
+
+  if (lastColumn < 1) {
+    return {
+      success: false,
+      message: 'Header Sheet Karyawan belum tersedia.'
+    };
+  }
+
+  const headers =
+    sheet
+      .getRange(1, 1, 1, lastColumn)
+      .getValues()[0]
+      .map(function(h) {
+        return String(h || '').trim();
+      });
+
+
+  // ==========================================
+  // CARI KOLOM
+  // ==========================================
+
+  const col = {};
+
+  headers.forEach(function(header, index) {
+    col[header.toUpperCase()] = index;
+  });
+
+
+  if (col['ID'] === undefined) {
+    return {
+      success: false,
+      message: 'Kolom ID tidak ditemukan pada Sheet Karyawan.'
+    };
+  }
+
+
+  // ==========================================
+  // CEK ID DUPLIKAT
+  // ==========================================
+
+  const lastRow =
+    sheet.getLastRow();
+
+  if (lastRow >= 2) {
+
+    const idValues =
+      sheet
+        .getRange(
+          2,
+          col['ID'] + 1,
+          lastRow - 1,
+          1
+        )
+        .getValues();
+
+    for (let i = 0; i < idValues.length; i++) {
+
+      const existingId =
+        String(
+          idValues[i][0] || ''
+        ).trim();
+
+      if (existingId === id) {
+
+        return {
+          success: false,
+          message:
+            'ID Karyawan ' +
+            id +
+            ' sudah terdaftar.'
+        };
+
+      }
+    }
+  }
+
+
+  // ==========================================
+  // BUAT TOKEN QR
+  // ==========================================
+
+  const tokenQR =
+    Utilities.getUuid()
+      .replace(/-/g, '')
+      .toUpperCase();
+
+
+  // ==========================================
+  // SIAPKAN BARIS BARU
+  // ==========================================
+
+  const newRow =
+    new Array(headers.length).fill('');
+
+
+  if (col['ID'] !== undefined) {
+    newRow[col['ID']] = id;
+  }
+
+  if (col['NAMA'] !== undefined) {
+    newRow[col['NAMA']] = nama;
+  }
+
+  if (col['JABATAN'] !== undefined) {
+    newRow[col['JABATAN']] = jabatan;
+  }
+
+  if (col['DEPARTEMEN'] !== undefined) {
+    newRow[col['DEPARTEMEN']] = departemen;
+  }
+
+  if (col['NO HP'] !== undefined) {
+    newRow[col['NO HP']] = noHp;
+  }
+
+  if (col['STATUS'] !== undefined) {
+    newRow[col['STATUS']] = 'AKTIF';
+  }
+
+  if (col['PIN'] !== undefined) {
+    newRow[col['PIN']] = pin;
+  }
+
+  if (col['TOKEN QR'] !== undefined) {
+    newRow[col['TOKEN QR']] = tokenQR;
+  }
+
+  if (col['DIBUAT'] !== undefined) {
+    newRow[col['DIBUAT']] = new Date();
+  }
+
+  // Face Descriptor dikosongkan.
+  // Akan diisi saat pendaftaran wajah.
+
+  if (col['FACE DESCRIPTOR'] !== undefined) {
+    newRow[col['FACE DESCRIPTOR']] = '';
+  }
+
+  // Foto juga dikosongkan.
+  // Akan diisi jika foto wajah disimpan.
+
+  if (col['FOTO'] !== undefined) {
+    newRow[col['FOTO']] = '';
+  }
+
+  // ==========================================
+  // JENIS JAM KERJA & SHIFT
+  // ==========================================
+
+  if (col['JENIS JAM KERJA'] !== undefined) {
+    newRow[col['JENIS JAM KERJA']] =
+      jenisJamKerja;
+  }
+
+  if (col['SHIFT'] !== undefined) {
+    newRow[col['SHIFT']] =
+      shift;
+  }
+
+  // ==========================================
+  // SIMPAN
+  // ==========================================
+
+  sheet
+    .getRange(
+      sheet.getLastRow() + 1,
+      1,
+      1,
+      headers.length
+    )
+    .setValues([newRow]);
+
+
+  return {
+    success: true,
+    message:
+      'Karyawan ' +
+      nama +
+      ' berhasil ditambahkan.'
+  };
+}
+
+function loginEmployee(employeeId, pin) {
+  const id = String(employeeId || '').trim();
+  const pass = String(pin || '').trim();
+
+  if (!id || !pass) {
+    return {
+      success: false,
+      message: 'ID dan PIN wajib diisi.'
+    };
+  }
+
+  const employee = getEmployeeById_(id);
+
+  if (!employee) {
+    return {
+      success: false,
+      message: 'ID karyawan tidak ditemukan.'
+    };
+  }
+
+  if (String(employee.status).trim().toUpperCase() !== 'AKTIF') {
+    return {
+      success: false,
+      message: 'Karyawan tidak aktif.'
+    };
+  }
+
+  if (!employee.pin) {
+    return {
+      success: false,
+      message: 'PIN karyawan belum dibuat oleh admin.'
+    };
+  }
+
+  if (employee.pin !== pass) {
+    return {
+      success: false,
+      message: 'ID atau PIN salah.'
+    };
+  }
+
+  const employeeToken = Utilities.getUuid();
+
+  CacheService.getScriptCache().put(
+    'EMP_' + employeeToken,
+    JSON.stringify({
+      id: employee.id
+    }),
+    3600
+  );
+
+  return {
+  success: true,
+  token: employeeToken,
+
+  employee: {
+
+    id: employee.id,
+
+    nama: employee.nama,
+
+    jabatan: employee.jabatan,
+
+    departemen: employee.departemen,
+
+    noHp: employee.noHp,
+
+    status: employee.status,
+
+    jenisJamKerja: employee.jenisJamKerja,
+
+    shift: employee.shift,
+
+    jamMasukKerja: employee.jamMasukKerja,
+
+    jamPulangKerja: employee.jamPulangKerja,
+
+    keteranganJamKerja: employee.keteranganJamKerja
+
+  }
+
+ };
+
+}
+
+function checkEmployeeSession(employeeToken) {
+
+  if (!employeeToken) {
+    return {
+      success: false,
+      message: 'Sesi tidak ditemukan.'
+    };
+  }
+
+  const cache = CacheService.getScriptCache();
+  const data = cache.get('EMP_' + employeeToken);
+
+  if (!data) {
+    return {
+      success: false,
+      message: 'Sesi sudah berakhir.'
+    };
+  }
+
+  try {
+
+    const session = JSON.parse(data);
+
+    return {
+      success: true,
+      employee: session
+    };
+
+  } catch (error) {
+
+    return {
+      success: false,
+      message: 'Sesi tidak valid.'
+    };
+
+  }
+}
+
+function getEmployeeById_(employeeId) {
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Karyawan');
+
+  if (!sheet) {
+    throw new Error('Sheet Karyawan tidak ditemukan.');
+  }
+
+  const data = sheet.getDataRange().getValues();
+
+  if (data.length < 2) {
+    return null;
+  }
+
+  const headers = data[0].map(function(h) {
+    return String(h).trim();
+  });
+
+  const col = {};
+
+  headers.forEach(function(header, index) {
+    col[header] = index;
+  });
+
+  if (col['ID'] === undefined) {
+    throw new Error(
+      'Kolom ID pada sheet Karyawan tidak ditemukan.'
+    );
+  }
+
+  const targetId =
+    String(employeeId || '').trim();
+
+  for (let i = 1; i < data.length; i++) {
+
+    const rowId =
+      String(
+        data[i][col['ID']] || ''
+      ).trim();
+
+    if (rowId !== targetId) {
+      continue;
+    }
+
+    // ==========================================
+    // DATA DASAR
+    // ==========================================
+
+    const jenisJamKerja =
+      col['Jenis Jam Kerja'] !== undefined
+        ? String(
+            data[i][col['Jenis Jam Kerja']] || ''
+          ).trim().toUpperCase()
+        : 'REGULER';
+
+    const shift =
+      col['Shift'] !== undefined
+        ? String(
+            data[i][col['Shift']] || ''
+          ).trim().toUpperCase()
+        : '';
+
+    // ==========================================
+    // JAM KERJA
+    // ==========================================
+
+    let jamMasukKerja = '';
+    let jamPulangKerja = '';
+    let keteranganJamKerja = '';
+
+    if (jenisJamKerja === 'SHIFT') {
+
+      if (shift === 'PAGI') {
+
+        jamMasukKerja = '08:00';
+        jamPulangKerja = '14:00';
+        keteranganJamKerja =
+          'Shift Pagi';
+
+      } else if (shift === 'SIANG') {
+
+        jamMasukKerja = '14:00';
+        jamPulangKerja = '20:00';
+        keteranganJamKerja =
+          'Shift Siang';
+
+      } else if (shift === 'MALAM') {
+
+        jamMasukKerja = '20:00';
+        jamPulangKerja = '08:00';
+        keteranganJamKerja =
+          'Shift Malam';
+
+      } else {
+
+        keteranganJamKerja =
+          'Shift belum ditentukan.';
+
+      }
+
+    } else {
+
+      // REGULER
+      jamMasukKerja = '';
+      jamPulangKerja = '';
+      keteranganJamKerja =
+        '8 jam kerja per hari';
+
+    }
+
+    // ==========================================
+    // RETURN DATA KARYAWAN
+    // ==========================================
+
+    return {
+
+      id: rowId,
+
+      nama:
+        col['Nama'] !== undefined
+          ? String(
+              data[i][col['Nama']] || ''
+            ).trim()
+          : '',
+
+      jabatan:
+        col['Jabatan'] !== undefined
+          ? String(
+              data[i][col['Jabatan']] || ''
+            ).trim()
+          : '',
+
+      departemen:
+        col['Departemen'] !== undefined
+          ? String(
+              data[i][col['Departemen']] || ''
+            ).trim()
+          : '',
+
+      noHp:
+        col['No HP'] !== undefined
+          ? String(
+              data[i][col['No HP']] || ''
+            ).trim()
+          : '',
+
+      status:
+        col['Status'] !== undefined
+          ? String(
+              data[i][col['Status']] || ''
+            ).trim()
+          : '',
+
+      pin:
+        col['PIN'] !== undefined
+          ? String(
+              data[i][col['PIN']] || ''
+            ).trim()
+          : '',
+
+      faceDescriptor:
+        col['Face Descriptor'] !== undefined
+          ? data[i][col['Face Descriptor']]
+          : '',
+
+      // ========================================
+      // JAM KERJA
+      // ========================================
+
+      jenisJamKerja: jenisJamKerja,
+
+      shift: shift,
+
+      jamMasukKerja: jamMasukKerja,
+
+      jamPulangKerja: jamPulangKerja,
+
+      keteranganJamKerja:
+        keteranganJamKerja
+    };
+  }
+
+  return null;
+}
+
+function submitAttendance(
+  employeeToken,
+  jenis,
+  aksi,
+  latitude,
+  longitude,
+  device,
+  detail
+) {
+
+  detail = detail || {};
+
+
+
+
+  // =====================================================
+  // VALIDASI SESSION
+  // =====================================================
+
+  const cache = CacheService.getScriptCache();
+  const sessionData = cache.get('EMP_' + employeeToken);
+
+  if (!sessionData) {
+    return {
+      success: false,
+      message: 'Sesi login sudah berakhir. Silakan login kembali.'
+    };
+  }
+
+  let session;
+
+  try {
+    session = JSON.parse(sessionData);
+  } catch (err) {
+    return {
+      success: false,
+      message: 'Sesi tidak valid. Silakan login kembali.'
+    };
+  }
+
+  const employeeId = String(session.id || '').trim();
+
+  if (!employeeId) {
+    return {
+      success: false,
+      message: 'ID karyawan tidak ditemukan.'
+    };
+  }
+
+  // =====================================================
+  // DATA KARYAWAN
+  // =====================================================
+
+  const employee = getEmployeeById_(employeeId);
+
+  if (!employee) {
+    return {
+      success: false,
+      message: 'Data karyawan tidak ditemukan.'
+    };
+  }
+
+  if (
+    String(employee.status || '').toUpperCase() !== 'AKTIF'
+  ) {
+    return {
+      success: false,
+      message: 'Karyawan tidak aktif.'
+    };
+  }
+
+// =====================================================
+// JENIS JAM KERJA & SHIFT
+// =====================================================
+
+const jenisJamKerja =
+  String(employee.jenisJamKerja || 'REGULER')
+    .trim()
+    .toUpperCase();
+
+const shift =
+  String(employee.shift || '')
+    .trim()
+    .toUpperCase();
+
+// REGULER tidak membutuhkan shift
+if (jenisJamKerja === 'REGULER') {
+  // tidak ada validasi shift
+}
+
+// SHIFT wajib mempunyai shift
+else if (jenisJamKerja === 'SHIFT') {
+
+  if (
+    shift !== 'PAGI' &&
+    shift !== 'SIANG' &&
+    shift !== 'MALAM'
+  ) {
+    return {
+      success: false,
+      message: 'Shift karyawan belum diatur oleh admin.'
+    };
+  }
+
+}
+
+else {
+  return {
+    success: false,
+    message: 'Jenis jam kerja karyawan tidak valid.'
+  };
+}
+
+  // =====================================================
+  // VALIDASI JENIS
+  // =====================================================
+
+  const jenisValid = [
+    'HADIR',
+    'DINAS LUAR',
+    'CUTI',
+    'IZIN',
+    'SAKIT'
+  ];
+
+  if (!jenisValid.includes(jenis)) {
+    return {
+      success: false,
+      message: 'Jenis kehadiran tidak valid.'
+    };
+  }
+
+  // =====================================================
+  // SHEET
+  // =====================================================
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Absensi');
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Absensi tidak ditemukan.'
+    };
+  }
+
+  // =====================================================
+  // WAKTU
+  // =====================================================
+
+  const now = new Date();
+
+  const tz =
+    ss.getSpreadsheetTimeZone() ||
+    Session.getScriptTimeZone() ||
+    'Asia/Jakarta';
+
+  const tanggal = Utilities.formatDate(
+    now,
+    tz,
+    'yyyy-MM-dd'
+  );
+
+  const jam = Utilities.formatDate(
+    now,
+    tz,
+    'HH:mm:ss'
+  );
+
+  // =====================================================
+  // TANGGAL ABSENSI SHIFT
+  // SHIFT MALAM: 23:00 - 07:00
+  // =====================================================
+
+  let tanggalAbsensi = tanggal;
+
+  if (
+    shift === 'MALAM' &&
+    now.getHours() < 12
+  ) {
+
+    const tanggalShift = new Date(now);
+
+    tanggalShift.setDate(
+      tanggalShift.getDate() - 1
+    );
+
+    tanggalAbsensi = Utilities.formatDate(
+      tanggalShift,
+      tz,
+      'yyyy-MM-dd'
+    );
+  }
+
+  // =====================================================
+  // CARI ABSENSI PADA TANGGAL TERKAIT
+  // =====================================================
+
+  const lastRow = sheet.getLastRow();
+
+  let existingRow = null;
+
+  if (lastRow >= 2) {
+
+    const data = sheet
+      .getRange(
+        2,
+        1,
+        lastRow - 1,
+        Math.max(sheet.getLastColumn(), 22)
+      )
+      .getValues();
+
+    for (let i = 0; i < data.length; i++) {
+
+      const row = data[i];
+
+      const rowTanggal = row[1];
+
+      const rowEmployeeId =
+        String(row[2] || '').trim();
+
+      let rowDateKey = '';
+
+      if (rowTanggal instanceof Date) {
+
+        rowDateKey = Utilities.formatDate(
+          rowTanggal,
+          tz,
+          'yyyy-MM-dd'
+        );
+
+      } else {
+
+        rowDateKey =
+          String(rowTanggal || '').trim();
+
+      }
+
+      if (
+        rowDateKey === tanggalAbsensi &&
+        rowEmployeeId === employeeId
+      ) {
+
+        existingRow = i + 2;
+        break;
+
+      }
+    }
+  }
+
+  // =====================================================
+  // DETAIL
+  // =====================================================
+
+  let keterangan = '';
+  let dokumenPendukung = '';
+
+  // =====================================================
+  // DINAS LUAR
+  // =====================================================
+
+  if (jenis === 'DINAS LUAR') {
+
+    const tujuan =
+      String(detail.tujuan || '').trim();
+
+    const keperluan =
+      String(detail.keperluan || '').trim();
+
+    const catatan =
+      String(detail.keterangan || '').trim();
+
+    if (!tujuan) {
+      return {
+        success: false,
+        message: 'Tujuan dinas luar wajib diisi.'
+      };
+    }
+
+    if (!keperluan) {
+      return {
+        success: false,
+        message: 'Keperluan dinas luar wajib diisi.'
+      };
+    }
+
+    keterangan =
+      'Tujuan: ' +
+      tujuan +
+      ' | Keperluan: ' +
+      keperluan;
+
+    if (catatan) {
+      keterangan +=
+        ' | Keterangan: ' +
+        catatan;
+    }
+  }
+
+  // =====================================================
+  // CUTI
+  // =====================================================
+
+  else if (jenis === 'CUTI') {
+
+    const tanggalMulai =
+      String(detail.tanggalMulai || '').trim();
+
+    const tanggalSelesai =
+      String(detail.tanggalSelesai || '').trim();
+
+    const alasan =
+      String(detail.alasan || '').trim();
+
+    const catatan =
+      String(detail.keterangan || '').trim();
+
+    if (!tanggalMulai) {
+      return {
+        success: false,
+        message: 'Tanggal mulai cuti wajib diisi.'
+      };
+    }
+
+    if (!tanggalSelesai) {
+      return {
+        success: false,
+        message: 'Tanggal selesai cuti wajib diisi.'
+      };
+    }
+
+    if (!alasan) {
+      return {
+        success: false,
+        message: 'Alasan cuti wajib diisi.'
+      };
+    }
+
+    keterangan =
+      'Periode: ' +
+      tanggalMulai +
+      ' s/d ' +
+      tanggalSelesai +
+      ' | Alasan: ' +
+      alasan;
+
+    if (catatan) {
+      keterangan +=
+        ' | Keterangan: ' +
+        catatan;
+    }
+  }
+
+  // =====================================================
+  // IZIN
+  // =====================================================
+
+  else if (jenis === 'IZIN') {
+
+    const tanggalIzin =
+      String(detail.tanggal || '').trim();
+
+    const alasan =
+      String(detail.alasan || '').trim();
+
+    const catatan =
+      String(detail.keterangan || '').trim();
+
+    if (!tanggalIzin) {
+      return {
+        success: false,
+        message: 'Tanggal izin wajib diisi.'
+      };
+    }
+
+    if (!alasan) {
+      return {
+        success: false,
+        message: 'Alasan izin wajib diisi.'
+      };
+    }
+
+    keterangan =
+      'Tanggal: ' +
+      tanggalIzin +
+      ' | Alasan: ' +
+      alasan;
+
+    if (catatan) {
+      keterangan +=
+        ' | Keterangan: ' +
+        catatan;
+    }
+  }
+
+  // =====================================================
+  // SAKIT
+  // =====================================================
+
+  else if (jenis === 'SAKIT') {
+
+    const tanggalSakit =
+      String(detail.tanggal || '').trim();
+
+    const catatan =
+      String(detail.keterangan || '').trim();
+
+    dokumenPendukung =
+      String(detail.dokumen || '').trim();
+
+    if (!tanggalSakit) {
+      return {
+        success: false,
+        message: 'Tanggal sakit wajib diisi.'
+      };
+    }
+
+    if (!catatan) {
+      return {
+        success: false,
+        message: 'Keterangan sakit wajib diisi.'
+      };
+    }
+
+    keterangan =
+      'Tanggal: ' +
+      tanggalSakit +
+      ' | Keterangan: ' +
+      catatan;
+  }
+
+  // =====================================================
+  // CUTI / IZIN / SAKIT
+  // LANGSUNG SIMPAN - TIDAK PERLU GPS
+  // TIDAK PERLU AKSI
+  // =====================================================
+
+  if (
+    jenis === 'CUTI' ||
+    jenis === 'IZIN' ||
+    jenis === 'SAKIT'
+  ) {
+
+    if (existingRow !== null) {
+
+      return {
+        success: false,
+        message:
+          'Status ' +
+          jenis +
+          ' untuk tanggal tersebut sudah tercatat.'
+      };
+    }
+
+    const newRow = [
+
+      now,                    // A Timestamp
+      tanggalAbsensi,         // B Tanggal
+      employee.id,            // C ID Karyawan
+      employee.nama,          // D Nama
+      employee.jabatan,       // E Jabatan
+      employee.departemen,    // F Departemen
+
+      '',                     // G Jam Masuk
+      '',                     // H Jam Pulang
+
+      jenis,                  // I Status
+      jenis,                  // J Jenis Kehadiran
+      0,                      // K Terlambat
+
+      keterangan,             // L Keterangan
+
+      '',                     // M Latitude Masuk
+      '',                     // N Longitude Masuk
+      '',                     // O Latitude Pulang
+      '',                     // P Longitude Pulang
+
+      '',                     // Q Foto Masuk
+      '',                     // R Foto Pulang
+
+      '',                     // S Jarak Masuk
+      '',                     // T Jarak Pulang
+
+      device || '',           // U Device
+
+      dokumenPendukung        // V Dokumen Pendukung
+    ];
+
+    sheet
+      .getRange(
+        sheet.getLastRow() + 1,
+        1,
+        1,
+        22
+      )
+      .setValues([newRow]);
+
+    return {
+      success: true,
+      message:
+        'Status ' +
+        jenis +
+        ' berhasil dicatat.'
+    };
+  }
+
+  // =====================================================
+  // MASUK / PULANG
+  // HANYA HADIR & DINAS LUAR
+  // =====================================================
+
+  if (
+    jenis !== 'HADIR' &&
+    jenis !== 'DINAS LUAR'
+  ) {
+    return {
+      success: false,
+      message: 'Jenis absensi tidak valid.'
+    };
+  }
+
+  if (
+    aksi !== 'MASUK' &&
+    aksi !== 'PULANG'
+  ) {
+    return {
+      success: false,
+      message: 'Aksi absensi tidak valid.'
+    };
+  }
+
+  // =====================================================
+  // GPS
+  // =====================================================
+
+  if (
+    latitude === null ||
+    latitude === undefined ||
+    longitude === null ||
+    longitude === undefined
+  ) {
+    return {
+      success: false,
+      message: 'Lokasi GPS wajib tersedia.'
+    };
+  }
+
+  latitude = Number(latitude);
+  longitude = Number(longitude);
+
+  if (
+    !isFinite(latitude) ||
+    !isFinite(longitude)
+  ) {
+    return {
+      success: false,
+      message: 'Koordinat GPS tidak valid.'
+    };
+  }
+
+  // =====================================================
+  // PENGATURAN
+  // =====================================================
+
+  const pengaturan =
+    ss.getSheetByName('Pengaturan');
+
+  if (!pengaturan) {
+    return {
+      success: false,
+      message: 'Sheet Pengaturan tidak ditemukan.'
+    };
+  }
+
+  const pengaturanData =
+    pengaturan
+      .getDataRange()
+      .getValues();
+
+  let kantorLat = -7.630683;
+  let kantorLong = 110.992672;
+  let radius = 300;
+  let geofenceAktif = true;
+
+  let jamMasukPagi = '08:00';
+  let jamPulangPagi = '14:00';
+
+  let jamMasukSiang = '14:00';
+  let jamPulangSiang = '20:00';
+
+  let jamMasukMalam = '20:00';
+  let jamPulangMalam = '08:00';
+
+  let toleransiTerlambat = 15;
+
+  for (
+    let i = 0;
+    i < pengaturanData.length;
+    i++
+  ) {
+
+    const key =
+      String(
+        pengaturanData[i][0] || ''
+      )
+      .trim()
+      .toUpperCase();
+
+    const value =
+      pengaturanData[i][1];
+
+    if (key === 'KANTOR_LAT') {
+      kantorLat = Number(value);
+    }
+
+    else if (key === 'KANTOR_LONG') {
+      kantorLong = Number(value);
+    }
+
+    else if (key === 'GEOFENCE_RADIUS') {
+      radius = Number(value);
+    }
+
+    else if (key === 'GEOFENCE_AKTIF') {
+      geofenceAktif =
+        String(value).toUpperCase() === 'TRUE';
+    }
+
+    else if (key === 'JAM_MASUK_PAGI') {
+      jamMasukPagi = String(value).trim();
+    }
+
+    else if (key === 'JAM_PULANG_PAGI') {
+      jamPulangPagi = String(value).trim();
+    }
+
+    else if (key === 'JAM_MASUK_SIANG') {
+      jamMasukSiang = String(value).trim();
+    }
+
+    else if (key === 'JAM_PULANG_SIANG') {
+      jamPulangSiang = String(value).trim();
+    }
+
+    else if (key === 'JAM_MASUK_MALAM') {
+      jamMasukMalam = String(value).trim();
+    }
+
+    else if (key === 'JAM_PULANG_MALAM') {
+      jamPulangMalam = String(value).trim();
+    }
+
+    else if (key === 'TOLERANSI_TERLAMBAT') {
+      toleransiTerlambat = Number(value);
+    }
+  }
+
+    // =====================================================
+  // VALIDASI PENGATURAN GPS
+  // =====================================================
+
+  if (
+    !isFinite(kantorLat) ||
+    !isFinite(kantorLong) ||
+    !isFinite(radius) ||
+    radius < 0
+  ) {
+    return {
+      success: false,
+      message:
+        'Pengaturan lokasi kantor tidak valid. ' +
+        'Periksa KANTOR_LAT, KANTOR_LONG, dan GEOFENCE_RADIUS.'
+    };
+  }
+
+  // =====================================================
+  // HITUNG JARAK
+  // =====================================================
+
+  const jarak =
+    hitungJarakMeter_(
+      latitude,
+      longitude,
+      kantorLat,
+      kantorLong
+    );
+
+  if (!isFinite(jarak)) {
+    return {
+      success: false,
+      message: 'Jarak GPS tidak dapat dihitung.'
+    };
+  }
+  // =====================================================
+  // GEOFENCE
+  // HANYA HADIR
+  // =====================================================
+
+   if (
+    jenis === 'HADIR' &&
+    geofenceAktif &&
+    jarak > radius
+  ) {
+
+    return {
+      success: false,
+      message:
+        'Di luar radius kantor. ' +
+        'Jarak: ' +
+        Math.round(jarak) +
+        ' meter. ' +
+        'Radius: ' +
+        Math.round(radius) +
+        ' meter. ' +
+        'Titik kantor: ' +
+        kantorLat +
+        ', ' +
+        kantorLong
+    };
+  }
+
+  // =====================================================
+  // PULANG
+  // =====================================================
+
+  if (aksi === 'PULANG') {
+
+    if (existingRow === null) {
+      return {
+        success: false,
+        message: 'Anda belum melakukan absen masuk.'
+      };
+    }
+
+    const existing =
+      sheet
+        .getRange(
+          existingRow,
+          1,
+          1,
+          Math.max(sheet.getLastColumn(), 22)
+        )
+        .getValues()[0];
+
+    // G = Jam Masuk
+    if (!existing[6]) {
+      return {
+        success: false,
+        message: 'Anda belum melakukan absen masuk.'
+      };
+    }
+
+    // H = Jam Pulang
+    if (existing[7]) {
+      return {
+        success: false,
+        message: 'Jam pulang hari ini sudah tercatat.'
+      };
+    }
+
+    // Simpan Jam Pulang
+    sheet
+      .getRange(existingRow, 8)
+      .setValue(jam);
+
+    // O = Latitude Pulang
+    sheet
+      .getRange(existingRow, 15)
+      .setValue(latitude);
+
+    // P = Longitude Pulang
+    sheet
+      .getRange(existingRow, 16)
+      .setValue(longitude);
+
+    // T = Jarak Pulang
+    sheet
+      .getRange(existingRow, 20)
+      .setValue(Math.round(jarak));
+
+    return {
+      success: true,
+      message: 'Absen pulang berhasil.',
+      jamPulang: jam
+    };
+  }
+
+  // =====================================================
+  // MASUK
+  // =====================================================
+
+  if (aksi === 'MASUK') {
+
+    if (existingRow !== null) {
+      return {
+        success: false,
+        message: 'Anda sudah melakukan absensi hari ini.'
+      };
+    }
+
+   // ===================================================
+// TENTUKAN JAM MASUK
+// ===================================================
+
+let jamMasukShift = '';
+
+if (jenisJamKerja === 'SHIFT') {
+
+  if (shift === 'PAGI') {
+    jamMasukShift = jamMasukPagi;
+  }
+
+  else if (shift === 'SIANG') {
+    jamMasukShift = jamMasukSiang;
+  }
+
+  else if (shift === 'MALAM') {
+    jamMasukShift = jamMasukMalam;
+  }
+
+}
+
+ // ===================================================
+// HITUNG TERLAMBAT
+// ===================================================
+
+let terlambat = 0;
+let status = 'HADIR';
+
+// REGULER = jam fleksibel, tidak dihitung terlambat
+if (jenisJamKerja === 'REGULER') {
+
+  terlambat = 0;
+  status = 'HADIR';
+
+}
+
+// SHIFT = hitung berdasarkan jam masuk shift
+else if (jenisJamKerja === 'SHIFT') {
+
+  const waktuMasuk =
+    String(jamMasukShift)
+      .trim()
+      .split(':');
+
+  const batasMasuk =
+    new Date(now);
+
+  batasMasuk.setHours(
+    Number(waktuMasuk[0]) || 0,
+    Number(waktuMasuk[1]) || 0,
+    0,
+    0
+  );
+
+  // Shift malam
+  if (
+    shift === 'MALAM' &&
+    now.getHours() < 12
+  ) {
+    batasMasuk.setDate(
+      batasMasuk.getDate() - 1
+    );
+  }
+
+  const selisihMenit =
+    Math.max(
+      0,
+      Math.floor(
+        (now - batasMasuk) / 60000
+      )
+    );
+
+  terlambat =
+    Math.max(
+      0,
+      selisihMenit -
+      toleransiTerlambat
+    );
+
+  status =
+    terlambat > 0
+      ? 'TERLAMBAT'
+      : 'HADIR';
+}
+
+    // ===================================================
+    // SIMPAN ABSENSI
+    // ===================================================
+
+    const newRow = [
+
+      now,                    // A Timestamp
+      tanggalAbsensi,         // B Tanggal
+      employee.id,            // C ID Karyawan
+      employee.nama,          // D Nama
+      employee.jabatan,       // E Jabatan
+      employee.departemen,    // F Departemen
+
+      jam,                    // G Jam Masuk
+      '',                     // H Jam Pulang
+
+      status,                 // I Status
+      jenis,                  // J Jenis Kehadiran
+      terlambat,              // K Terlambat
+
+      keterangan,             // L Keterangan
+
+      latitude,               // M Latitude Masuk
+      longitude,              // N Longitude Masuk
+
+      '',                     // O Latitude Pulang
+      '',                     // P Longitude Pulang
+
+      '',                     // Q Foto Masuk
+      '',                     // R Foto Pulang
+
+      Math.round(jarak),      // S Jarak Masuk
+      '',                     // T Jarak Pulang
+
+      device || '',           // U Device
+
+      dokumenPendukung        // V Dokumen Pendukung
+    ];
+
+    sheet
+      .getRange(
+        sheet.getLastRow() + 1,
+        1,
+        1,
+        22
+      )
+      .setValues([newRow]);
+
+    return {
+      success: true,
+      message:
+        jenis === 'DINAS LUAR'
+          ? 'Absensi DINAS LUAR berhasil dicatat.'
+          : status === 'TERLAMBAT'
+            ? 'Absensi MASUK berhasil dicatat sebagai TERLAMBAT.'
+            : 'Absensi MASUK berhasil dicatat.',
+      jamMasuk: jam
+    };
+  }
+
+  // =====================================================
+  // FALLBACK
+  // =====================================================
+
+  return {
+    success: false,
+    message: 'Aksi absensi tidak valid.'
+  };
+}
+
+/* =====================================================
+   UPLOAD DOKUMEN SAKIT KE GOOGLE DRIVE
+===================================================== */
+
+function simpanDokumenSakit(
+  fileName,
+  mimeType,
+  dataUrl,
+  employeeToken
+) {
+
+  if (!employeeToken) {
+    return {
+      success: false,
+      message: 'Sesi login tidak ditemukan.'
+    };
+  }
+
+  const text = String(dataUrl || '');
+
+  const match =
+    text.match(/^data:([^;]+);base64,(.+)$/);
+
+  if (!match) {
+    return {
+      success: false,
+      message: 'Format dokumen tidak valid.'
+    };
+  }
+
+  const realMimeType = match[1];
+  const base64 = match[2];
+
+  let bytes;
+
+  try {
+    bytes = Utilities.base64Decode(base64);
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Dokumen tidak dapat diproses.'
+    };
+  }
+
+  const blob =
+    Utilities.newBlob(
+      bytes,
+      realMimeType,
+      fileName || 'Surat_Dokter'
+    );
+
+  const folderName =
+    'DOKUMEN SAKIT';
+
+  const folders =
+    DriveApp.getFoldersByName(folderName);
+
+  let folder;
+
+  if (folders.hasNext()) {
+    folder = folders.next();
+  } else {
+    folder =
+      DriveApp.createFolder(folderName);
+  }
+
+  const file =
+    folder.createFile(blob);
+
+  return {
+    success: true,
+    message: 'Surat dokter berhasil diupload.',
+    fileId: file.getId(),
+    fileName: file.getName()
+  };
+}
+
+
+  /* =========================================
+     VALIDASI DATA FOTO
+  ========================================= */
+
+  function simpanFoto(employeeId, dataUrl) {
+  /* VALIDASI DATA FOTO */
+  const text = String(dataUrl || '');
+  const match = text.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!match) {
+    return {
+      success: false,
+      message: 'Format foto tidak valid.'
+    };
+  }
+
+  const mimeType = match[1];
+  const base64 = match[2];
+
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(base64);
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Data foto tidak dapat diproses.'
+    };
+  }
+
+
+  /* =========================================
+     FOLDER FOTO
+  ========================================= */
+
+  const folder =
+    getEmployeePhotoFolder_();
+
+
+  const extension =
+    mimeType === 'image/png'
+      ? 'png'
+      : mimeType === 'image/webp'
+        ? 'webp'
+        : 'jpg';
+
+
+  const fileName =
+    'FOTO_' +
+    employeeId +
+    '_' +
+    new Date().getTime() +
+    '.' +
+    extension;
+
+
+  const blob =
+    Utilities.newBlob(
+      bytes,
+      mimeType,
+      fileName
+    );
+
+
+  const file =
+    folder.createFile(blob);
+
+
+  /* =========================================
+     SIMPAN ID FILE KE SHEET KARYAWAN
+  ========================================= */
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet =
+    ss.getSheetByName('Karyawan');
+
+
+  if (!sheet) {
+    throw new Error(
+      'Sheet Karyawan tidak ditemukan.'
+    );
+  }
+
+
+  const data =
+    sheet.getDataRange().getValues();
+
+
+  if (data.length < 2) {
+    throw new Error(
+      'Data Karyawan belum tersedia.'
+    );
+  }
+
+
+  const headers =
+    data[0].map(function(h) {
+      return String(h).trim();
+    });
+
+
+  const colID =
+    headers.indexOf('ID');
+
+  let colFoto =
+    headers.indexOf('Foto');
+
+
+  if (colID === -1) {
+    throw new Error(
+      'Kolom ID pada sheet Karyawan tidak ditemukan.'
+    );
+  }
+
+
+  /* Jika kolom Foto belum ada,
+     otomatis dibuat */
+
+  if (colFoto === -1) {
+
+    colFoto =
+      headers.length;
+
+    sheet
+      .getRange(1, colFoto + 1)
+      .setValue('Foto');
+
+  }
+
+
+  let rowNumber = -1;
+
+
+  for (
+    let i = 1;
+    i < data.length;
+    i++
+  ) {
+
+    const rowId =
+      String(
+        data[i][colID] || ''
+      ).trim();
+
+
+    if (rowId === employeeId) {
+
+      rowNumber =
+        i + 1;
+
+      break;
+
+    }
+
+  }
+
+
+  if (rowNumber === -1) {
+
+    throw new Error(
+      'Data karyawan tidak ditemukan: ' +
+      employeeId
+    );
+
+  }
+
+
+  /* Simpan FILE ID,
+     bukan URL publik */
+
+  sheet
+    .getRange(
+      rowNumber,
+      colFoto + 1
+    )
+    .setValue(
+      file.getId()
+    );
+
+
+  /* =========================================
+     KEMBALIKAN FOTO SEBAGAI DATA URL
+  ========================================= */
+
+  return {
+    success: true,
+    message: 'Foto berhasil disimpan.',
+    dataUrl: blobToDataUrl_(file.getBlob())
+  };
+
+}
+
+
+/* =====================================================
+   FOLDER FOTO KARYAWAN
+===================================================== */
+
+function getEmployeePhotoFolder_() {
+
+  const folderName =
+    'FOTO KARYAWAN';
+
+
+  const folders =
+    DriveApp.getFoldersByName(
+      folderName
+    );
+
+
+  if (folders.hasNext()) {
+
+    return folders.next();
+
+  }
+
+
+  return DriveApp.createFolder(
+    folderName
+  );
+
+}
+
+
+/* =====================================================
+   AMBIL FOTO KARYAWAN
+===================================================== */
+
+function getEmployeePhoto(employeeToken) {
+
+  if (!employeeToken) {
+    return {
+      success: false
+    };
+  }
+
+
+  const cache =
+    CacheService.getScriptCache();
+
+
+  const sessionData =
+    cache.get(
+      'EMP_' + employeeToken
+    );
+
+
+  if (!sessionData) {
+    return {
+      success: false,
+      message:
+        'Sesi karyawan sudah berakhir.'
+    };
+  }
+
+
+  const session =
+    JSON.parse(sessionData);
+
+
+  const employeeId =
+    String(
+      session.id || ''
+    ).trim();
+
+
+  if (!employeeId) {
+    return {
+      success: false
+    };
+  }
+
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+
+  const sheet =
+    ss.getSheetByName('Karyawan');
+
+
+  if (!sheet) {
+    return {
+      success: false
+    };
+  }
+
+
+  const data =
+    sheet.getDataRange().getValues();
+
+
+  if (data.length < 2) {
+    return {
+      success: false
+    };
+  }
+
+
+  const headers =
+    data[0].map(function(h) {
+      return String(h).trim();
+    });
+
+
+  const colID =
+    headers.indexOf('ID');
+
+  const colFoto =
+    headers.indexOf('Foto');
+
+
+  if (
+    colID === -1 ||
+    colFoto === -1
+  ) {
+
+    return {
+      success: false
+    };
+
+  }
+
+
+  let fileId = '';
+
+
+  for (
+    let i = 1;
+    i < data.length;
+    i++
+  ) {
+
+    const rowId =
+      String(
+        data[i][colID] || ''
+      ).trim();
+
+
+    if (rowId === employeeId) {
+
+      fileId =
+        String(
+          data[i][colFoto] || ''
+        ).trim();
+
+      break;
+
+    }
+
+  }
+
+
+  if (!fileId) {
+
+    return {
+      success: false,
+      message: 'Foto belum tersedia.'
+    };
+
+  }
+
+
+  try {
+
+    const file =
+      DriveApp.getFileById(
+        fileId
+      );
+
+
+    const blob =
+      file.getBlob();
+
+
+    return {
+      success: true,
+      dataUrl:
+        blobToDataUrl_(blob)
+    };
+
+  } catch (error) {
+
+    return {
+      success: false,
+      message:
+        'File foto tidak dapat dibuka.'
+    };
+
+  }
+
+}
+
+
+/* =====================================================
+   BLOB -> DATA URL
+===================================================== */
+
+function blobToDataUrl_(blob) {
+
+  const contentType =
+    blob.getContentType();
+
+
+  const bytes =
+    blob.getBytes();
+
+
+  const base64 =
+    Utilities.base64Encode(
+      bytes
+    );
+
+
+  return (
+    'data:' +
+    contentType +
+    ';base64,' +
+    base64
+  );
+
+}
+
+function authorizeDrive() {
+  const folder = getEmployeePhotoFolder_();
+  Logger.log(folder.getName());
+}
+
+function simpanSuratDokter_(employeeId, dataUrl, namaFile) {
+
+  try {
+
+    employeeId =
+      String(employeeId || '').trim();
+
+    dataUrl =
+      String(dataUrl || '').trim();
+
+    namaFile =
+      String(namaFile || 'surat-dokter').trim();
+
+
+    if (!employeeId) {
+
+      return {
+        success: false,
+        message: 'ID karyawan tidak ditemukan.'
+      };
+
+    }
+
+
+    if (!dataUrl) {
+
+      return {
+        success: false,
+        message: 'File surat dokter tidak ditemukan.'
+      };
+
+    }
+
+
+    // ==========================================
+    // VALIDASI DATA URL
+    // ==========================================
+
+    const match =
+      dataUrl.match(
+        /^data:([^;]+);base64,(.+)$/s
+      );
+
+
+    if (!match) {
+
+      return {
+        success: false,
+        message: 'Format file surat dokter tidak valid.'
+      };
+
+    }
+
+
+    const mimeType =
+      match[1];
+
+    const base64Data =
+      match[2];
+
+
+    const allowedTypes = [
+
+      'application/pdf',
+
+      'image/jpeg',
+
+      'image/png'
+
+    ];
+
+
+    if (!allowedTypes.includes(mimeType)) {
+
+      return {
+        success: false,
+        message:
+          'Format surat dokter harus PDF, JPG, JPEG, atau PNG.'
+      };
+
+    }
+
+
+    // ==========================================
+    // DECODE FILE
+    // ==========================================
+
+    const bytes =
+      Utilities.base64Decode(
+        base64Data
+      );
+
+
+    const blob =
+      Utilities.newBlob(
+        bytes,
+        mimeType,
+        namaFile
+      );
+
+
+    // ==========================================
+    // FOLDER SURAT DOKTER
+    // ==========================================
+
+    const folderName =
+      'SURAT DOKTER';
+
+
+    const folders =
+      DriveApp.getFoldersByName(
+        folderName
+      );
+
+
+    let folder;
+
+
+    if (folders.hasNext()) {
+
+      folder =
+        folders.next();
+
+    }
+
+    else {
+
+      folder =
+        DriveApp.createFolder(
+          folderName
+        );
+
+    }
+
+
+    // ==========================================
+    // NAMA FILE
+    // ==========================================
+
+    const timestamp =
+      Utilities.formatDate(
+        new Date(),
+        Session.getScriptTimeZone(),
+        'yyyyMMdd_HHmmss'
+      );
+
+
+    const safeName =
+      namaFile
+        .replace(
+          /[\\/:*?"<>|]/g,
+          '_'
+        );
+
+
+    const finalName =
+      employeeId +
+      '_' +
+      timestamp +
+      '_' +
+      safeName;
+
+
+    blob.setName(
+      finalName
+    );
+
+
+    // ==========================================
+    // SIMPAN KE DRIVE
+    // ==========================================
+
+    const file =
+      folder.createFile(
+        blob
+      );
+
+
+    return {
+
+      success: true,
+
+      fileId:
+        file.getId(),
+
+      fileName:
+        file.getName(),
+
+      url:
+        file.getUrl()
+
+    };
+
+
+  }
+
+  catch (error) {
+
+    return {
+
+      success: false,
+
+      message:
+        'Gagal menyimpan surat dokter: ' +
+        error.message
+
+    };
+
+  }
+
+}
+
+// =========================================
+// HITUNG JARAK GPS DALAM METER
+// =========================================
+function hitungJarakMeter_(lat1, lon1, lat2, lon2) {
+
+  const R = 6371000; // radius bumi dalam meter
+
+  const dLat =
+    (Number(lat2) - Number(lat1)) * Math.PI / 180;
+
+  const dLon =
+    (Number(lon2) - Number(lon1)) * Math.PI / 180;
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(Number(lat1) * Math.PI / 180) *
+    Math.cos(Number(lat2) * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+  const c =
+    2 * Math.atan2(
+      Math.sqrt(a),
+      Math.sqrt(1 - a)
+    );
+
+  return R * c;
+}
+
+function getAttendanceReport(
+  adminToken,
+  tanggalMulai,
+  tanggalSelesai,
+  filterJenis,
+  filterKaryawan
+) {
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Absensi');
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Absensi tidak ditemukan.',
+      data: []
+    };
+  }
+
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    return {
+      success: true,
+      data: []
+    };
+  }
+
+  const headers = values[0];
+  const data = [];
+  const col = {};
+
+  headers.forEach(function(header, index) {
+    col[String(header).trim()] = index;
+  });
+
+  for (let i = 1; i < values.length; i++) {
+
+    const row = values[i];
+
+    let tanggal = row[col['Tanggal']];
+
+    if (tanggal instanceof Date) {
+
+      tanggal = Utilities.formatDate(
+        tanggal,
+        ss.getSpreadsheetTimeZone() || 'Asia/Jakarta',
+        'yyyy-MM-dd'
+      );
+
+    } else {
+
+      tanggal = String(tanggal || '').substring(0, 10);
+
+    }
+
+    const jenis = String(
+      row[col['Jenis Kehadiran']] || ''
+    ).trim();
+
+    const idKaryawan = String(
+      row[col['ID Karyawan']] || ''
+    ).trim();
+
+
+    // ==============================
+    // FILTER TANGGAL
+    // ==============================
+
+    if (tanggalMulai && tanggal < tanggalMulai) {
+      continue;
+    }
+
+    if (tanggalSelesai && tanggal > tanggalSelesai) {
+      continue;
+    }
+
+
+    // ==============================
+    // FILTER JENIS
+    // ==============================
+
+    if (
+      filterJenis &&
+      jenis.toUpperCase() !==
+      String(filterJenis).toUpperCase()
+    ) {
+      continue;
+    }
+
+
+    // ==============================
+    // FILTER KARYAWAN
+    // ==============================
+
+    if (
+      filterKaryawan &&
+      idKaryawan !== String(filterKaryawan)
+    ) {
+      continue;
+    }
+
+
+    // ==============================
+    // JAM MASUK
+    // ==============================
+
+    const jamMasukValue =
+      row[col['Jam Masuk']];
+
+    const jamPulangValue =
+      row[col['Jam Pulang']];
+
+
+    const jamMasuk =
+      jamMasukValue instanceof Date
+        ? Utilities.formatDate(
+            jamMasukValue,
+            ss.getSpreadsheetTimeZone() ||
+              'Asia/Jakarta',
+            'HH:mm:ss'
+          )
+        : String(
+            jamMasukValue || ''
+          );
+
+
+    // ==============================
+    // JAM PULANG
+    // ==============================
+
+    const jamPulang =
+      jamPulangValue instanceof Date
+        ? Utilities.formatDate(
+            jamPulangValue,
+            ss.getSpreadsheetTimeZone() ||
+              'Asia/Jakarta',
+            'HH:mm:ss'
+          )
+        : String(
+            jamPulangValue || ''
+          );
+
+
+    // ==============================
+    // MASUKKAN DATA
+    // ==============================
+
+    data.push({
+
+      tanggal: tanggal,
+
+      id: idKaryawan,
+
+      nama:
+        row[col['Nama']] || '',
+
+      jabatan:
+        row[col['Jabatan']] || '',
+
+      departemen:
+        row[col['Departemen']] || '',
+
+      jamMasuk: jamMasuk,
+
+      jamPulang: jamPulang,
+
+      status:
+        row[col['Status']] || '',
+
+      jenis: jenis,
+
+      terlambat:
+        row[col['Terlambat (Menit)']] || 0,
+
+      keterangan:
+        row[col['Keterangan']] || ''
+
+    });
+
+  }
+
+
+  // ==============================
+  // HASIL
+  // ==============================
+
+  return {
+
+    success: true,
+
+    data: data
+
+  };
+
+}
+
+
+function getEmployees(adminToken) {
+
+  // Tidak perlu requireAdmin_ di sini dulu,
+  // karena fungsi ini sudah dipanggil setelah login admin.
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet = ss.getSheetByName(
+    CONFIG.SHEET_KARYAWAN || 'Karyawan'
+  );
+
+  if (!sheet) {
+    throw new Error(
+      'Sheet Karyawan tidak ditemukan.'
+    );
+  }
+
+  const data =
+    sheet.getDataRange().getValues();
+
+  if (!data || data.length < 2) {
+    return [];
+  }
+
+  // ================================
+  // HEADER
+  // ================================
+
+  const headers =
+    data[0].map(function(h) {
+      return String(h || '')
+        .trim()
+        .toLowerCase();
+    });
+
+  function findCol(names) {
+
+    for (let i = 0; i < names.length; i++) {
+
+      const index =
+        headers.indexOf(
+          names[i].toLowerCase()
+        );
+
+      if (index >= 0) {
+        return index;
+      }
+    }
+
+    return -1;
+  }
+
+  // ================================
+  // CARI KOLOM
+  // ================================
+
+  const idCol =
+    findCol([
+      'id',
+      'id karyawan',
+      'employee id'
+    ]);
+
+  const namaCol =
+    findCol([
+      'nama',
+      'nama karyawan'
+    ]);
+
+  const jabatanCol =
+    findCol([
+      'jabatan',
+      'posisi'
+    ]);
+
+  const departemenCol =
+    findCol([
+      'departemen',
+      'department'
+    ]);
+
+  const noHpCol =
+    findCol([
+      'no hp',
+      'nohp',
+      'nomor hp',
+      'no. hp'
+    ]);
+
+  const statusCol =
+    findCol([
+      'status'
+    ]);
+
+  const shiftCol =
+    findCol([
+      'shift'
+    ]);
+
+  const fotoCol =
+    findCol([
+      'foto',
+      'foto wajah',
+      'photo',
+      'face photo'
+    ]);
+
+  // ================================
+  // ID WAJIB ADA
+  // ================================
+
+  if (idCol < 0) {
+
+    throw new Error(
+      'Kolom ID / ID Karyawan tidak ditemukan pada Sheet Karyawan.'
+    );
+
+  }
+
+  // ================================
+  // BENTUK DATA
+  // ================================
+
+  const result = [];
+
+  for (
+    let i = 1;
+    i < data.length;
+    i++
+  ) {
+
+    const row = data[i];
+
+    const id =
+      String(
+        row[idCol] || ''
+      ).trim();
+
+    if (!id) {
+      continue;
+    }
+
+    result.push({
+
+      id: id,
+
+      nama:
+        namaCol >= 0
+          ? String(row[namaCol] || '').trim()
+          : '',
+
+      jabatan:
+        jabatanCol >= 0
+          ? String(row[jabatanCol] || '').trim()
+          : '',
+
+      departemen:
+        departemenCol >= 0
+          ? String(row[departemenCol] || '').trim()
+          : '',
+
+      noHp:
+        noHpCol >= 0
+          ? String(row[noHpCol] || '').trim()
+          : '',
+
+      status:
+        statusCol >= 0
+          ? String(row[statusCol] || '').trim()
+          : '',
+
+      shift:
+        shiftCol >= 0
+          ? String(row[shiftCol] || '').trim()
+          : '',
+
+      foto:
+        fotoCol >= 0
+          ? String(row[fotoCol] || '').trim()
+          : ''
+
+    });
+
+  }
+
+  return result;
+}
+
+ 
+
+function testActualGetEmployees() {
+
+  const hasil = getEmployees('');
+
+  Logger.log(
+    'HASIL getEmployees = ' +
+    JSON.stringify(hasil)
+  );
+
+  Logger.log(
+    'JUMLAH = ' +
+    (hasil ? hasil.length : 0)
+  );
+
+  return hasil;
+}
+
+function getEmployeeShift_(employeeId) {
+
+  // Sementara semua karyawan menggunakan shift PAGI
+  return 'PAGI';
+
+}
+
+function testDashboard() {
+  const hasil = getAttendanceReport(
+    '',
+    '2026-09-17',
+    '2026-09-17',
+    '',
+    ''
+  );
+
+  Logger.log(JSON.stringify(hasil));
+
+  return hasil;
+}
+
+function getDashboardToday() {
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const timezone =
+    ss.getSpreadsheetTimeZone() || 'Asia/Jakarta';
+
+  const today =
+    Utilities.formatDate(
+      new Date(),
+      timezone,
+      'yyyy-MM-dd'
+    );
+
+  return getAttendanceReport(
+    '',
+    today,
+    today,
+    '',
+    ''
+  );
+}
+
+function pingDashboard() {
+  return 'KONEKSI SERVER OK';
+}
+
+function testDashboardLiteral() {
+  return {
+    success: true,
+    data: [
+      {
+        tanggal: '2026-09-17',
+        id: 'TEST',
+        nama: 'TEST'
+      }
+    ]
+  };
+}
+
+function addEmployee(adminToken, data) {
+  if (!adminToken) {
+    return {
+      success: false,
+      message: 'Sesi admin tidak ditemukan.'
+    };
+  }
+
+  const adminSession =
+  PropertiesService
+    .getScriptProperties()
+    .getProperty('ADMIN_' + adminToken);
+
+if (!adminSession) {
+  return {
+    success: false,
+    message: 'Sesi admin sudah berakhir. Silakan login kembali.'
+  };
+}
+
+  data = data || {};
+
+  const id = String(data.id || '').trim();
+  const nama = String(data.nama || '').trim();
+  const jabatan = String(data.jabatan || '').trim();
+  const departemen = String(data.departemen || '').trim();
+  const noHp = String(data.noHp || '').trim();
+  const pin = String(data.pin || '').trim();
+
+  if (!id || !nama) {
+    return {
+      success: false,
+      message: 'ID dan Nama wajib diisi.'
+    };
+  }
+
+  if (!/^\d{6}$/.test(pin)) {
+    return {
+      success: false,
+      message: 'PIN karyawan harus 6 digit.'
+    };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet = ss.getSheetByName(
+    CONFIG.SHEET_KARYAWAN || 'Karyawan'
+  );
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Karyawan tidak ditemukan.'
+    };
+  }
+
+  const values = sheet.getDataRange().getValues();
+
+  if (!values.length) {
+    return {
+      success: false,
+      message: 'Header sheet Karyawan tidak ditemukan.'
+    };
+  }
+
+  const headers = values[0].map(function(h) {
+    return String(h).trim();
+  });
+
+  const col = {};
+
+  headers.forEach(function(h, i) {
+    col[h] = i;
+  });
+
+  if (
+    col['ID'] === undefined ||
+    col['Nama'] === undefined ||
+    col['PIN'] === undefined
+  ) {
+    return {
+      success: false,
+      message: 'Header sheet Karyawan tidak sesuai.'
+    };
+  }
+
+  // Cek ID sudah ada atau belum
+  const duplicate = values.slice(1).some(function(row) {
+    return String(row[col['ID']] || '')
+      .trim()
+      .toUpperCase() === id.toUpperCase();
+  });
+
+  if (duplicate) {
+    return {
+      success: false,
+      message: 'ID karyawan sudah terdaftar.'
+    };
+  }
+
+  // Buat Token QR otomatis
+  const qrToken = Utilities.getUuid();
+
+  // Susun baris sesuai urutan header Sheet Karyawan
+  const newRow = headers.map(function(h) {
+
+    switch (h) {
+
+      case 'ID':
+        return id;
+
+      case 'Nama':
+        return nama;
+
+      case 'Jabatan':
+        return jabatan;
+
+      case 'Departemen':
+        return departemen;
+
+      case 'No HP':
+        return noHp;
+
+      case 'Status':
+        return 'AKTIF';
+
+      case 'PIN':
+        return pin;
+
+      case 'Token QR':
+        return qrToken;
+
+      case 'Dibuat':
+        return new Date();
+
+      case 'Face Descriptor':
+        return '';
+
+      case 'Foto':
+        return '';
+
+      default:
+        return '';
+    }
+
+  });
+
+  sheet.appendRow(newRow);
+
+  return {
+    success: true,
+    message: 'Karyawan berhasil ditambahkan.',
+    id: id,
+    tokenQr: qrToken
+  };
+}
+
+/* =====================================================
+   PENGATURAN SISTEM
+===================================================== */
+
+function getSettingsPublic() {
+
+  const props =
+    PropertiesService.getScriptProperties();
+
+  return {
+    LAT_KANTOR:
+      props.getProperty('LAT_KANTOR') || '',
+
+    LNG_KANTOR:
+      props.getProperty('LNG_KANTOR') || '',
+
+    RADIUS_KANTOR:
+      props.getProperty('RADIUS_KANTOR') || '100'
+  };
+}
+
+
+/* =====================================================
+   SIMPAN PENGATURAN
+===================================================== */
+
+function saveSettings(settings, adminToken) {
+
+  if (!adminToken) {
+    return {
+      success: false,
+      message: 'Sesi admin tidak ditemukan.'
+    };
+  }
+
+  const props =
+    PropertiesService.getScriptProperties();
+
+  const adminSession =
+    props.getProperty('ADMIN_' + adminToken);
+
+  if (!adminSession) {
+    return {
+      success: false,
+      message: 'Sesi admin sudah berakhir. Silakan login kembali.'
+    };
+  }
+
+  settings = settings || {};
+
+  props.setProperty(
+    'LAT_KANTOR',
+    String(settings.LAT_KANTOR || '').trim()
+  );
+
+  props.setProperty(
+    'LNG_KANTOR',
+    String(settings.LNG_KANTOR || '').trim()
+  );
+
+  props.setProperty(
+    'RADIUS_KANTOR',
+    String(settings.RADIUS_KANTOR || '100').trim()
+  );
+
+  return {
+    success: true,
+    message: 'Pengaturan berhasil disimpan.'
+  };
+
+}
+
+
+function getEmployees(adminToken) {
+
+  if (!adminToken) {
+    return {
+      success: false,
+      message: 'Sesi admin tidak ditemukan.'
+    };
+  }
+
+  const props = PropertiesService.getScriptProperties();
+
+  const session =
+    props.getProperty('ADMIN_' + adminToken);
+
+  if (!session) {
+    return {
+      success: false,
+      message: 'Sesi admin sudah berakhir.'
+    };
+  }
+
+  const ss =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+  const sheet =
+    ss.getSheetByName('Karyawan');
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Karyawan tidak ditemukan.'
+    };
+  }
+
+  const data =
+    sheet.getDataRange().getValues();
+
+  if (data.length < 2) {
+    return {
+      success: true,
+      data: []
+    };
+  }
+
+  const headers =
+    data[0].map(function(h) {
+      return String(h || '').trim();
+    });
+
+  const col = {};
+
+  headers.forEach(function(header, index) {
+    col[header.toUpperCase()] = index;
+  });
+
+  const employees = [];
+
+  for (let i = 1; i < data.length; i++) {
+
+    const row = data[i];
+
+    employees.push({
+      id:
+        col['ID'] !== undefined
+          ? String(row[col['ID']] || '')
+          : '',
+
+      nama:
+        col['NAMA'] !== undefined
+          ? String(row[col['NAMA']] || '')
+          : '',
+
+      jabatan:
+        col['JABATAN'] !== undefined
+          ? String(row[col['JABATAN']] || '')
+          : '',
+
+      departemen:
+        col['DEPARTEMEN'] !== undefined
+          ? String(row[col['DEPARTEMEN']] || '')
+          : '',
+
+      noHp:
+        col['NO HP'] !== undefined
+          ? String(row[col['NO HP']] || '')
+          : '',
+
+      status:
+        col['STATUS'] !== undefined
+          ? String(row[col['STATUS']] || '')
+          : '',
+
+      jenisJamKerja:
+        col['JENIS JAM KERJA'] !== undefined
+          ? String(row[col['JENIS JAM KERJA']] || '')
+          : 'REGULER',
+
+      shift:
+        col['SHIFT'] !== undefined
+          ? String(row[col['SHIFT']] || '')
+          : '',
+
+      foto:
+        col['FOTO'] !== undefined
+          ? String(row[col['FOTO']] || '')
+          : '',
+
+      faceDescriptor:
+        col['FACE DESCRIPTOR'] !== undefined
+          ? String(row[col['FACE DESCRIPTOR']] || '')
+          : ''
+    });
+  }
+
+  return {
+    success: true,
+    data: employees
+  };
+}
+
+function getAttendanceReport(adminToken, startDate, endDate, employeeId, jenis) {
+
+  if (!adminToken) {
+    return {
+      success: false,
+      message: 'Sesi admin tidak ditemukan.'
+    };
+  }
+
+  const props = PropertiesService.getScriptProperties();
+
+  if (!props.getProperty('ADMIN_' + adminToken)) {
+    return {
+      success: false,
+      message: 'Sesi admin sudah berakhir. Silakan login kembali.'
+    };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Absensi');
+
+  if (!sheet) {
+    return {
+      success: false,
+      message: 'Sheet Absensi tidak ditemukan.'
+    };
+  }
+
+  const tz =
+    ss.getSpreadsheetTimeZone() ||
+    Session.getScriptTimeZone() ||
+    'Asia/Jakarta';
+
+  const data = sheet.getDataRange().getValues();
+
+  if (data.length < 2) {
+    return {
+      success: true,
+      rows: [],
+      summary: {
+        total: 0,
+        hadir: 0,
+        terlambat: 0,
+        cutiIzinSakit: 0,
+        dinasLuar: 0
+      }
+    };
+  }
+
+  const headers = data[0].map(function(h) {
+    return String(h || '').trim();
+  });
+
+  const col = {};
+
+  headers.forEach(function(header, index) {
+    col[header.toUpperCase()] = index;
+  });
+
+  const rows = [];
+
+  let hadir = 0;
+  let terlambat = 0;
+  let cutiIzinSakit = 0;
+  let dinasLuar = 0;
+
+  const start = String(startDate || '').trim();
+  const end = String(endDate || '').trim();
+  const filterEmployee = String(employeeId || '').trim();
+  const filterJenis = String(jenis || '').trim().toUpperCase();
+
+  for (let i = 1; i < data.length; i++) {
+
+    const row = data[i];
+
+    let tanggal = '';
+
+    if (col['TANGGAL'] !== undefined && row[col['TANGGAL']]) {
+
+      if (row[col['TANGGAL']] instanceof Date) {
+
+        tanggal = Utilities.formatDate(
+          row[col['TANGGAL']],
+          tz,
+          'yyyy-MM-dd'
+        );
+
+      } else {
+
+        tanggal =
+          String(row[col['TANGGAL']]).trim();
+
+      }
+
+    } else if (col['TIMESTAMP'] !== undefined && row[col['TIMESTAMP']]) {
+
+      if (row[col['TIMESTAMP']] instanceof Date) {
+
+        tanggal = Utilities.formatDate(
+          row[col['TIMESTAMP']],
+          tz,
+          'yyyy-MM-dd'
+        );
+
+      }
+
+    }
+
+    if (start && tanggal < start) {
+      continue;
+    }
+
+    if (end && tanggal > end) {
+      continue;
+    }
+
+    const id =
+      col['ID KARYAWAN'] !== undefined
+        ? String(row[col['ID KARYAWAN']] || '').trim()
+        : '';
+
+    if (filterEmployee && id !== filterEmployee) {
+      continue;
+    }
+
+    const jenisData =
+      col['JENIS KEHADIRAN'] !== undefined
+        ? String(row[col['JENIS KEHADIRAN']] || '')
+            .trim()
+            .toUpperCase()
+        : '';
+
+    if (filterJenis && jenisData !== filterJenis) {
+      continue;
+    }
+
+    const status =
+      col['STATUS'] !== undefined
+        ? String(row[col['STATUS']] || '').trim()
+        : '';
+
+    const terlambatValue =
+      col['TERLAMBAT (MENIT)'] !== undefined
+        ? Number(row[col['TERLAMBAT (MENIT)']] || 0)
+        : 0;
+
+    if (
+      jenisData === 'HADIR' ||
+      status.toUpperCase() === 'HADIR'
+    ) {
+      hadir++;
+    }
+
+    if (
+      terlambatValue > 0 ||
+      status.toUpperCase() === 'TERLAMBAT'
+    ) {
+      terlambat++;
+    }
+
+    if (jenisData === 'DINAS LUAR') {
+      dinasLuar++;
+    }
+
+    if (
+      jenisData === 'CUTI' ||
+      jenisData === 'IZIN' ||
+      jenisData === 'SAKIT'
+    ) {
+      cutiIzinSakit++;
+    }
+
+    const dokumen =
+      col['DOKUMEN PENDUKUNG'] !== undefined
+        ? String(row[col['DOKUMEN PENDUKUNG']] || '')
+        : '';
+
+    rows.push({
+      tanggal: tanggal,
+
+      id: id,
+
+      nama:
+        col['NAMA'] !== undefined
+          ? String(row[col['NAMA']] || '')
+          : '',
+
+      jabatan:
+        col['JABATAN'] !== undefined
+          ? String(row[col['JABATAN']] || '')
+          : '',
+
+      jenis: jenisData,
+
+      jamMasuk:
+        col['JAM MASUK'] !== undefined
+          ? String(row[col['JAM MASUK']] || '')
+          : '',
+
+      jamPulang:
+        col['JAM PULANG'] !== undefined
+          ? String(row[col['JAM PULANG']] || '')
+          : '',
+
+      status: status,
+
+      terlambat: terlambatValue,
+
+      keterangan:
+        col['KETERANGAN'] !== undefined
+          ? String(row[col['KETERANGAN']] || '')
+          : '',
+
+      jarakMasuk:
+        col['JARAK MASUK'] !== undefined
+          ? String(row[col['JARAK MASUK']] || '')
+          : '',
+
+      jarakPulang:
+        col['JARAK PULANG'] !== undefined
+          ? String(row[col['JARAK PULANG']] || '')
+          : '',
+
+      device:
+        col['DEVICE'] !== undefined
+          ? String(row[col['DEVICE']] || '')
+          : '',
+
+      dokumenPendukung: dokumen
+    });
+  }
+
+  return {
+    success: true,
+
+    rows: rows,
+
+    summary: {
+      total: rows.length,
+      hadir: hadir,
+      terlambat: terlambat,
+      cutiIzinSakit: cutiIzinSakit,
+      dinasLuar: dinasLuar
+    }
+  };
+}
+
+function testServer() {
+
+  return {
+    success: true,
+    message: 'SERVER TERHUBUNG',
+    waktu: new Date().toString()
+  };
+
+}
