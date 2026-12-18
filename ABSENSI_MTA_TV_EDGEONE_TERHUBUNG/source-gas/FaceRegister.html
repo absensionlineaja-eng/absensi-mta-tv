@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Pendaftaran Wajah</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f6fa;
+      color: #222;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 25px auto;
+      padding: 15px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 25px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.08);
+    }
+
+    h1 {
+      text-align: center;
+      margin-top: 0;
+    }
+
+    .info {
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+
+    .info div {
+      margin: 6px 0;
+    }
+
+    .video-box {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #111;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    canvas {
+      display: none;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      color: white;
+    }
+
+    .btn-success {
+      background: #16a34a;
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    .status {
+      display: none;
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .status.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .status.info {
+      display: block;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .note {
+      margin-top: 15px;
+      font-size: 13px;
+      color: #666;
+      line-height: 1.5;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="card">
+
+    <h1>📷 Pendaftaran Wajah</h1>
+
+    <div id="employeeInfo" class="info">
+      Memuat data karyawan...
+    </div>
+
+    <div class="video-box">
+      <video
+        id="video"
+        autoplay
+        muted
+        playsinline>
+      </video>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <button
+      id="startButton"
+      class="btn-primary"
+      onclick="startCamera()">
+      AKTIFKAN KAMERA
+    </button>
+
+    <button
+      id="captureButton"
+      class="btn-success"
+      onclick="captureFace()"
+      disabled>
+      DAFTARKAN WAJAH
+    </button>
+
+    <button
+      class="btn-secondary"
+      onclick="kembaliAdmin()">
+      KEMBALI KE ADMIN
+    </button>
+
+    <div id="status" class="status"></div>
+
+    <div class="note">
+      Pastikan wajah terlihat jelas, pencahayaan cukup,
+      dan posisikan wajah di tengah kamera.
+    </div>
+
+  </div>
+
+</div>
+
+
+<script>
+
+  let employeeId = null;
+  let adminToken = null;
+  let stream = null;
+
+
+  // ============================================
+  // AMBIL PARAMETER URL
+  // ============================================
+
+  function getUrlParameter(name) {
+
+    const params =
+      new URLSearchParams(window.location.search);
+
+    return params.get(name);
+  }
+
+
+  // ============================================
+  // SAAT HALAMAN DIBUKA
+  // ============================================
+
+  window.addEventListener('load', function() {
+
+    employeeId =
+      getUrlParameter('id');
+
+    adminToken =
+      sessionStorage.getItem('adminToken');
+
+
+    if (!employeeId) {
+
+      showStatus(
+        'ID karyawan tidak ditemukan.',
+        'error'
+      );
+
+      return;
+    }
+
+
+    if (!adminToken) {
+
+      showStatus(
+        'Sesi admin tidak ditemukan. Silakan login sebagai admin terlebih dahulu.',
+        'error'
+      );
+
+      return;
+    }
+
+
+    loadEmployee();
+
+  });
+
+
+  // ============================================
+  // LOAD DATA KARYAWAN
+  // ============================================
+
+  function loadEmployee() {
+
+    google.script.run
+
+      .withSuccessHandler(function(result) {
+
+        if (!result || !result.success) {
+
+          showStatus(
+            result && result.message
+              ? result.message
+              : 'Data karyawan tidak ditemukan.',
+            'error'
+          );
+
+          return;
+        }
+
+
+        const emp = result.employee;
+
+        document.getElementById(
+          'employeeInfo'
+        ).innerHTML =
+
+          '<div><strong>ID:</strong> ' +
+          escapeHtml(emp.id || '') +
+          '</div>' +
+
+          '<div><strong>Nama:</strong> ' +
+          escapeHtml(emp.nama || '') +
+          '</div>' +
+
+          '<div><strong>Jabatan:</strong> ' +
+          escapeHtml(emp.jabatan || '-') +
+          '</div>' +
+
+          '<div><strong>Departemen:</strong> ' +
+          escapeHtml(emp.departemen || '-') +
+          '</div>';
+
+      })
+
+      .withFailureHandler(function(error) {
+
+        showStatus(
+          error.message ||
+          'Gagal mengambil data karyawan.',
+          'error'
+        );
+
+      })
+
+      .getEmployeeForFace(
+        adminToken,
+        employeeId
+      );
+
+  }
+
+
+  // ============================================
+  // AKTIFKAN KAMERA
+  // ============================================
+
+  async function startCamera() {
+
+    try {
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+
+        showStatus(
+          'Browser tidak mendukung kamera.',
+          'error'
+        );
+
+        return;
+      }
+
+
+      stream =
+        await navigator.mediaDevices.getUserMedia({
+
+          video: {
+            facingMode: 'user',
+            width: {
+              ideal: 1280
+            },
+            height: {
+              ideal: 720
+            }
+          },
+
+          audio: false
+
+        });
+
+
+      const video =
+        document.getElementById('video');
+
+      video.srcObject = stream;
+
+
+      document.getElementById(
+        'captureButton'
+      ).disabled = false;
+
+
+      document.getElementById(
+        'startButton'
+      ).disabled = true;
+
+
+      showStatus(
+        'Kamera aktif. Posisikan wajah di tengah kamera.',
+        'info'
+      );
+
+    }
+
+    catch (error) {
+
+      console.error(error);
+
+      showStatus(
+        'Kamera tidak dapat diakses. Pastikan izin kamera diberikan.',
+        'error'
+      );
+
+    }
+
+  }
+
+
+  // ============================================
+  // CAPTURE WAJAH
+  // ============================================
+
+  function captureFace() {
+
+    const video =
+      document.getElementById('video');
+
+    const canvas =
+      document.getElementById('canvas');
+
+    if (!video.videoWidth ||
+        !video.videoHeight) {
+
+      showStatus(
+        'Kamera belum siap.',
+        'error'
+      );
+
+      return;
+    }
+
+
+    const maxWidth = 640;
+
+    const scale =
+      Math.min(
+        1,
+        maxWidth / video.videoWidth
+      );
+
+
+    canvas.width =
+      Math.round(
+        video.videoWidth * scale
+      );
+
+    canvas.height =
+      Math.round(
+        video.videoHeight * scale
+      );
+
+
+    const ctx =
+      canvas.getContext('2d');
+
+
+    /*
+     * Karena video ditampilkan mirror,
+     * gambar yang disimpan juga dibuat
+     * dari kamera secara normal.
+     */
+
+    ctx.drawImage(
+      video,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+
+    const imageData =
+      canvas.toDataURL(
+        'image/jpeg',
+        0.85
+      );
+
+
+    const button =
+      document.getElementById(
+        'captureButton'
+      );
+
+    button.disabled = true;
+    button.textContent =
+      'MENYIMPAN...';
+
+
+    showStatus(
+      'Menyimpan pendaftaran wajah...',
+      'info'
+    );
+
+
+    /*
+     * Sistem face registration lama menggunakan
+     * descriptor. Di sini kita coba membuat
+     * descriptor dari gambar menggunakan
+     * FaceDetector bila tersedia.
+     */
+
+    buatDescriptor(imageData)
+
+      .then(function(descriptor) {
+
+        simpanFace(descriptor);
+
+      })
+
+      .catch(function(error) {
+
+        console.error(error);
+
+        button.disabled = false;
+        button.textContent =
+          'DAFTARKAN WAJAH';
+
+        showStatus(
+          'Gagal memproses wajah: ' +
+          error.message,
+          'error'
+        );
+
+      });
+
+  }
+
+
+  // ============================================
+  // BUAT DESCRIPTOR
+  // ============================================
+
+  async function buatDescriptor(imageData) {
+
+    /*
+     * Jika FaceDetector tersedia, kita gunakan
+     * untuk memastikan wajah terdeteksi.
+     */
+
+    if ('FaceDetector' in window) {
+
+      const image =
+        new Image();
+
+      image.src = imageData;
+
+      await new Promise(function(resolve, reject) {
+
+        image.onload = resolve;
+        image.onerror = reject;
+
+      });
+
+
+      const detector =
+        new FaceDetector({
+          fastMode: true,
+          maxDetectedFaces: 1
+        });
+
+
+      const faces =
+        await detector.detect(image);
+
+
+      if (!faces || faces.length === 0) {
+
+        throw new Error(
+          'Wajah tidak terdeteksi. Posisikan wajah lebih jelas di depan kamera.'
+        );
+
+      }
+
+
+      /*
+       * Simpan informasi dasar deteksi.
+       * Gambar tetap disertakan agar data
+       * pendaftaran tidak kosong.
+       */
+
+      return JSON.stringify({
+
+        type: 'face-registration',
+
+        image: imageData,
+
+        faceDetected: true,
+
+        faceBox: {
+
+          x: faces[0].boundingBox.x,
+
+          y: faces[0].boundingBox.y,
+
+          width:
+            faces[0].boundingBox.width,
+
+          height:
+            faces[0].boundingBox.height
+
+        },
+
+        createdAt:
+          new Date().toISOString()
+
+      });
+
+    }
+
+
+    /*
+     * Browser yang tidak mempunyai FaceDetector
+     * tetap dapat menyimpan gambar sebagai data
+     * pendaftaran.
+     */
+
+    return JSON.stringify({
+
+      type: 'face-registration',
+
+      image: imageData,
+
+      faceDetected: false,
+
+      createdAt:
+        new Date().toISOString()
+
+    });
+
+  }
+
+
+  // ============================================
+  // SIMPAN KE SERVER
+  // ============================================
+
+  function simpanFace(descriptor) {
+
+    google.script.run
+
+      .withSuccessHandler(function(result) {
+
+        const button =
+          document.getElementById(
+            'captureButton'
+          );
+
+
+        if (!result || !result.success) {
+
+          button.disabled = false;
+
+          button.textContent =
+            'DAFTARKAN WAJAH';
+
+          showStatus(
+            result && result.message
+              ? result.message
+              : 'Pendaftaran wajah gagal.',
+            'error'
+          );
+
+          return;
+        }
+
+
+        button.textContent =
+          'WAJAH BERHASIL DIDAFTARKAN';
+
+        button.disabled = true;
+
+
+        showStatus(
+          result.message ||
+          'Wajah berhasil didaftarkan.',
+          'success'
+        );
+
+
+        stopCamera();
+
+      })
+
+      .withFailureHandler(function(error) {
+
+        const button =
+          document.getElementById(
+            'captureButton'
+          );
+
+        button.disabled = false;
+
+        button.textContent =
+          'DAFTARKAN WAJAH';
+
+
+        showStatus(
+          error.message ||
+          'Terjadi kesalahan saat menyimpan wajah.',
+          'error'
+        );
+
+      })
+
+      .registerEmployeeFace(
+        adminToken,
+        employeeId,
+        descriptor
+      );
+
+  }
+
+
+  // ============================================
+  // STOP CAMERA
+  // ============================================
+
+  function stopCamera() {
+
+    if (!stream) {
+      return;
+    }
+
+
+    stream
+      .getTracks()
+      .forEach(function(track) {
+
+        track.stop();
+
+      });
+
+
+    stream = null;
+
+  }
+
+
+  // ============================================
+  // KEMBALI ADMIN
+  // ============================================
+
+  function kembaliAdmin() {
+
+    stopCamera();
+
+    window.location.href =
+      window.location.origin +
+      window.location.pathname;
+
+  }
+
+
+  // ============================================
+  // ESCAPE HTML
+  // ============================================
+
+  function escapeHtml(value) {
+
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+
+  }
+
+
+  // ============================================
+  // STATUS
+  // ============================================
+
+  function showStatus(
+    message,
+    type
+  ) {
+
+    const element =
+      document.getElementById('status');
+
+    element.textContent =
+      message;
+
+    element.className =
+      'status ' + type;
+
+  }
+
+
+  // ============================================
+  // STOP CAMERA SAAT KELUAR
+  // ============================================
+
+  window.addEventListener(
+    'beforeunload',
+    stopCamera
+  );
+
+</script>
+
+</body>
+</html>
