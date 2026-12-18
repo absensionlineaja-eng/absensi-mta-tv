@@ -26,3 +26,4 @@ Setelah file shell di EdgeOne diperbarui, Service Worker akan mengambil shell te
 
 ## Keamanan
 Jangan memasukkan PIN admin, token, password, ID rahasia, atau kredensial Google ke `app-config.js`.
+Deployment ulang EdgeOne - 18 Desember 2026
